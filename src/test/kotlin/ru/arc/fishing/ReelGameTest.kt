@@ -178,6 +178,24 @@ class ReelGameTest {
     }
 
     @Test
+    fun `tension leaves time for a pull instead of flashing a cue immediately before a surge`() {
+        val game = ReelGame(TENSION, 55)
+        repeat(102) { age ->
+            if (age in listOf(32, 62, 74, 90)) {
+                if (age == 90) assertTrue("Тяните" in game.line())
+                game.click()
+            }
+            if (age in 96..101) {
+                assertTrue("Пауза" in game.line())
+                assertTrue("Пауза" in plain.serialize(game.hud(packed = true)))
+            }
+            assertEquals(RUNNING, game.tick())
+        }
+        assertTrue("Рывок" in game.line())
+        assertTrue("Рывок" in plain.serialize(game.hud(packed = true)))
+    }
+
+    @Test
     fun `fish reverses and the chase marker stays on the track at both extremes`() {
         val game = ReelGame(CHASE, Int.MIN_VALUE)
         assertTrue("<><" in game.track())

@@ -39,6 +39,7 @@ internal class ReelGame(val kind: ReelKind, seed: Int, assisted: Boolean = false
     private val pullEnd get() = marker + (3 * (pullUntil - age) + 1).coerceAtLeast(0)
 
     private var surge = false
+    private var suggestPull = true
     private var changeAt = random.nextInt(6, 9) * 6
     private var destination = random.nextInt(5, 7) * CELL
 
@@ -66,6 +67,9 @@ internal class ReelGame(val kind: ReelKind, seed: Int, assisted: Boolean = false
                 surge = !surge
                 changeAt += 6 * if (surge) random.nextInt(3, 5) else random.nextInt(6, 9)
             }
+            // Leave time to read a new cue and finish the pull before the fish changes direction.
+            val lead = if (suggestPull) PULL_TICKS else 2 * PULL_TICKS
+            suggestPull = !surge && age >= readyAt && changeAt - age > lead && pullEnd <= zone.first + CELL / 2
         } else {
             val speed = step(if (progress < goal / 2) 7 else 5)
             target += (destination - target).coerceIn(-speed, speed)
@@ -89,7 +93,7 @@ internal class ReelGame(val kind: ReelKind, seed: Int, assisted: Boolean = false
         if (kind == ReelKind.STRIKE) {
             if (marker in zone) state = ReelState.WON
         } else {
-            pullUntil = age + 6
+            pullUntil = age + PULL_TICKS
         }
         return state
     }
@@ -171,7 +175,7 @@ internal class ReelGame(val kind: ReelKind, seed: Int, assisted: Boolean = false
         ReelKind.TENSION -> when {
             surge -> Component.text("Рывок", RED)
             marker >= DANGER * CELL - CELL / 2 -> Component.text("Пауза", RED)
-            age >= readyAt && pullEnd <= zone.first + CELL / 2 -> Component.text("Тяните", GOLD)
+            age >= readyAt && suggestPull -> Component.text("Тяните", GOLD)
             else -> Component.text("Пауза", LIGHT)
         }
         // Lead a departing fish by up to half a pull. Allow half a division for reaction time.
@@ -235,6 +239,7 @@ internal class ReelGame(val kind: ReelKind, seed: Int, assisted: Boolean = false
             .font(reelFont).shadowColor(ShadowColor.none())
 
         const val CELL = 8
+        const val PULL_TICKS = 6
         const val LAST = 16 * CELL
         const val PASS = (LAST + 4) / 3
         const val DANGER = 14
