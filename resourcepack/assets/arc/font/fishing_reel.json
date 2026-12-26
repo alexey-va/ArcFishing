@@ -1,0 +1,32 @@
+{
+  "providers": [
+    {
+      "type": "bitmap",
+      "file": "arc:font/fishing/reel_board.png",
+      "height": 22,
+      "ascent": 15,
+      "chars": ["\ue200", "\ue201", "\ue202", "\ue203"]
+    },
+    {
+      "type": "bitmap",
+      "file": "arc:font/fishing/reel_zones.png",
+      "height": 22,
+      "ascent": 15,
+      "chars": ["\ue210", "\ue211", "\ue212", "\ue213", "\ue214", "\ue215", "\ue216", "\ue217"]
+    },
+    {
+      "type": "bitmap",
+      "file": "arc:font/fishing/reel_markers.png",
+      "height": 22,
+      "ascent": 15,
+      "chars": ["\ue220", "\ue221", "\ue222", "\ue223", "\ue224"]
+    },
+    {
+      "type": "bitmap",
+      "file": "arc:font/fishing/reel_icons.png",
+      "height": 10,
+      "ascent": 9,
+      "chars": ["\ue230", "\ue231", "\ue232"]
+    }
+  ]
+}

@@ -1,0 +1,29 @@
+{
+  "providers": [
+    {
+      "type": "space",
+      "advances": {
+        "\udba7\udf00": 1,
+        "\udba7\udf01": 2,
+        "\udba7\udf02": 4,
+        "\udba7\udf03": 8,
+        "\udba7\udf04": 16,
+        "\udba7\udf05": 32,
+        "\udba7\udf06": 64,
+        "\udba7\udf07": 128,
+        "\udba7\udf08": 256,
+        "\udba7\udf09": 512,
+        "\udba7\udf10": -1,
+        "\udba7\udf11": -2,
+        "\udba7\udf12": -4,
+        "\udba7\udf13": -8,
+        "\udba7\udf14": -16,
+        "\udba7\udf15": -32,
+        "\udba7\udf16": -64,
+        "\udba7\udf17": -128,
+        "\udba7\udf18": -256,
+        "\udba7\udf19": -512
+      }
+    }
+  ]
+}

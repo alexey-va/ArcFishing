@@ -1,0 +1,156 @@
+{
+  "providers": [
+    {
+      "type": "bitmap",
+      "file": "arc:font/fishing/fish.png",
+      "height": 18,
+      "ascent": 13,
+      "chars": [
+        "\ue100\ue101\ue102\ue103\ue104\ue105\ue106\ue107",
+        "\ue108\ue109\ue10a\ue10b\ue10c\ue10d\ue10e\ue10f",
+        "\ue110\ue111\ue112\ue113\ue114\ue115\ue116\ue117",
+        "\ue118\ue119\ue11a\ue11b\ue11c\ue11d\ue11e\ue11f"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "arc:font/fishing/rows.png",
+      "height": 18,
+      "ascent": 13,
+      "chars": [
+        "\ue120",
+        "\ue121"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "arc:font/fishing/skoren.png",
+      "height": 18,
+      "ascent": 13,
+      "chars": [
+        "\ue140",
+        "\ue141"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "arc:font/fishing/atlas_sign.png",
+      "height": 29,
+      "ascent": 19,
+      "chars": [
+        "\ue150"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "arc:font/fishing/atlas_bay.png",
+      "height": 36,
+      "ascent": 12,
+      "chars": [
+        "\ue151\ue152"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "arc:font/fishing/atlas_controls.png",
+      "height": 18,
+      "ascent": 13,
+      "chars": [
+        "\ue160",
+        "\ue161",
+        "\ue162",
+        "\ue163",
+        "\ue164",
+        "\ue165",
+        "\ue166",
+        "\ue167",
+        "\ue168",
+        "\ue169",
+        "\ue16a",
+        "\ue16b",
+        "\ue16c",
+        "\ue16d",
+        "\ue16e"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "arc:font/fishing/atlas_icons.png",
+      "height": 18,
+      "ascent": 13,
+      "chars": [
+        "\ue170",
+        "\ue171",
+        "\ue172",
+        "\ue173",
+        "\ue174",
+        "\ue175",
+        "\ue176",
+        "\ue177",
+        "\ue178"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "arc:font/fishing/atlas_meter.png",
+      "height": 4,
+      "ascent": -2,
+      "chars": [
+        "\ue180"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "arc:font/fishing/atlas_icons.png",
+      "height": 18,
+      "ascent": 10,
+      "chars": [
+        "\ue181",
+        "\ue182",
+        "\ue183",
+        "\ue184",
+        "\ue185",
+        "\ue186",
+        "\ue187",
+        "\ue188",
+        "\ue189"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "arc:font/fishing/atlas_paper.png",
+      "height": 144,
+      "ascent": 12,
+      "chars": [
+        "\ue190",
+        "\ue191",
+        "\ue192",
+        "\ue193",
+        "\ue194",
+        "\ue195"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "arc:font/fishing/fish.png",
+      "height": 36,
+      "ascent": 10,
+      "chars": [
+        "\ue1a0\ue1a1\ue1a2\ue1a3\ue1a4\ue1a5\ue1a6\ue1a7",
+        "\ue1a8\ue1a9\ue1aa\ue1ab\ue1ac\ue1ad\ue1ae\ue1af",
+        "\ue1b0\ue1b1\ue1b2\ue1b3\ue1b4\ue1b5\ue1b6\ue1b7",
+        "\ue1b8\ue1b9\ue1ba\ue1bb\ue1bc\ue1bd\ue1be\ue1bf"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "arc:font/fishing/skoren.png",
+      "height": 36,
+      "ascent": 10,
+      "chars": [
+        "\ue1c0",
+        "\ue1c1"
+      ]
+    }
+  ]
+}

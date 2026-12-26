@@ -1,0 +1,6 @@
+# Only exact names are eligible. No wildcard, environment-wide or event-world fallback.
+# The spawn fish market also requires the existing CustomFishing item provider.
+spawn-world: rc_origin_spawn
+survival-worlds: [world]
+# Enable only after the arc:fishing font has been delivered. Clients without a pack use native text.
+illustrations: true
