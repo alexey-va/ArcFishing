@@ -83,6 +83,23 @@ class FishingPackTest {
     }
 
     @Test
+    fun `beer has the same advance on both baselines and keeps the flag intact`() {
+        val icons = json("font/fishing.json")["providers"].asJsonArray.map { it.asJsonObject }
+            .filter { it["file"].asString.endsWith("/atlas_icons.png") }
+        val sheet = ImageIO.read(root.resolve("textures/font/fishing/atlas_icons.png"))
+        assertEquals(10 * 18, sheet.height)
+        assertEquals(listOf(13, 10), icons.map { it["ascent"].asInt })
+        for ((i, base) in listOf(0xE170, 0xE181).withIndex()) {
+            val rows = icons[i]["chars"].asJsonArray.map { it.asString.single().code }
+            assertEquals((base..base + 9).toList(), rows)
+        }
+        val right = (0 until sheet.width).last { x -> (162 until 180).any { sheet.getRGB(x, it) ushr 24 != 0 } }
+        assertEquals(19, right + 2)
+        assertEquals(0xE175, AtlasArt.FLAG)
+        assertEquals(0xE179, AtlasArt.baitIcon(Bait.BEER))
+    }
+
+    @Test
     fun `every hidden species has the same outline as its colour illustration`() {
         fun mask(image: BufferedImage, x: Int, y: Int) = List(24 * 18) { i ->
             image.getRGB(x + i % 24, y + i / 24) ushr 24

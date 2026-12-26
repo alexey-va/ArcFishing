@@ -17,7 +17,8 @@ local function plane(name)
   ox,oy=0,0
 end
 local function finish(name)
-  if app.params["index-only"] and name~="atlas_table" and name~="atlas_index" then
+  if (app.params["index-only"] and name~="atlas_table" and name~="atlas_index")
+    or (app.params["icons-only"] and name~="atlas_icons") then
     sprite:close()
     return
   end
@@ -284,12 +285,41 @@ local function icon(i)
   elseif i==8 then
     for _,t in ipairs({{2,8},{6,5},{10,8}}) do r(t[1],t[2],4,6,0x9d5832);r(t[1]+1,t[2],3,4,gold) end
     r(2,13,13,2,cream);star(8,3,cream)
+  elseif i==9 then
+    -- Hand-drawn beer mug, rows 1–16. The shared glint above sets the advance.
+    local colors={I=ink,W=0xfffbe8,F=0xb5ddd8,S=0x6daaa7,H=0xffe48b,A=0xffb62e,T=0xd56b20,D=0x873621}
+    for y,row in ipairs({
+      "......III",
+      "...IIIWWWIII",
+      "..IWWFWWWFWWI",
+      ".IWWWWWWWWFWFI",
+      ".IWWWWWWWWFFFI",
+      ".IFWWFFWWFFFIIII",
+      "..IFWFTTDTTDIWFFI",
+      "..ISWTAHTATDIIIFI",
+      "..ISWHAHAATDI..FI",
+      "..IWFHAHAATDI..SI",
+      "..IWTHAAAATDI..SI",
+      "..IWTAAATTTDIIISI",
+      "..IFTTTTDDDDSSSI",
+      "..IFWWWFFFFFIII",
+      "...IFFFSSSSI",
+      "....IIIIIII",
+    }) do
+      for x=1,#row do
+        local color=colors[row:sub(x,x)]
+        if color then p(x-1,y,color) end
+      end
+    end
   end
 end
-start(18,18*9)
+start(18,18*10)
 plane("Снасти и заметки")
 for i=0,8 do icon(i) end
+plane("Пиво")
+icon(9)
 finish("atlas_icons")
+if app.params["icons-only"] then return end
 start(4,4)
 plane("Звено шкалы");r(0,0,4,4,0x299e94);r(0,0,4,3,0x55dfaf);r(0,0,4,1,0xc1ffd7);r(3,1,1,2,0x389789)
 finish("atlas_meter")

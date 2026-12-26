@@ -96,10 +96,11 @@ class AtlasMenuTest {
                 if (packed) {
                     assertTrue(body.contains(if (known) '\uE1C0' else '\uE1C1'))
                     assertFalse(body.contains(if (known) '\uE1C1' else '\uE1C0'))
-                    assertTrue(body.contains("на тесто"))
+                    assertTrue(body.contains("на пиво"))
+                    assertTrue(body.contains('\uE18A'))
                     assertTrue(body.lines()[7].startsWith('\uE1E0'))
                 } else {
-                    assertTrue(body.contains("Только тесто") && body.contains("Погоня"))
+                    assertTrue(body.contains("Только пиво") && body.contains("Погоня"))
                 }
             }
         }
@@ -154,9 +155,9 @@ class AtlasMenuTest {
         assertTrue(last.body.single().text.plain().contains("Цель — Вид 17"))
         val card = menu.detail(caught.copy(packed = false), Species.SKOREN)
         assertEquals("Скорен · рыба-свинья", card.title.plain())
-        assertEquals("Рекорд  74,9 см\nКамыши  ·  Тесто", card.body.single().text.plain())
+        assertEquals("Рекорд  74,9 см\nКамыши  ·  Пиво", card.body.single().text.plain())
         val hint = card.buttons.single { it.id.value == "learn" }.tooltip.plain()
-        for (fact in listOf("Поймано 17", "тесто у тростника или кувшинки", "Трофей", "Матео его не принимает")) {
+        for (fact in listOf("Поймано 17", "пиво у тростника или кувшинки", "Трофей", "Матео его не принимает")) {
             assertTrue(hint.contains(fact), fact)
         }
         assertFalse(hint.contains(Bite.NORMAL.title))
@@ -227,6 +228,14 @@ class AtlasMenuTest {
         assertEquals(listOf("mode"), menu.gear(fresh.copy(enabled = false, canToggle = true)).ids())
         assertEquals(Bait.entries.map { "bait_${it.ordinal}" }, menu.gear(fresh).ids())
         assertTrue(menu.gear(fresh).buttons.first().label.plain().contains("✔ Без наживки"))
+        val gear = menu.gear(fresh.copy(bait = Bait.BEER, canToggle = true))
+        assertEquals(2, gear.columns)
+        assertEquals((0..5).map { "bait_$it" } + "mode", gear.ids())
+        assertTrue(gear.buttons.take(6).all { it.width == AtlasArt.HALF })
+        assertTrue(gear.buttons[5].label.plain().contains("✔ Пиво"))
+        assertTrue(gear.buttons[5].label.plain().contains('\uE179'))
+        assertTrue(gear.buttons[2].label.plain().contains('\uE172'))
+        assertEquals(AtlasArt.ROW, gear.buttons.last().width)
         val unavailable = menu.catalogue(fresh.copy(ready = false), 0)
         assertTrue("refresh" in unavailable.ids())
         assertFalse(unavailable.body.single().text.plain().contains("Открыто"))
@@ -253,7 +262,7 @@ class AtlasMenuTest {
                     cursor += when (cp) {
                         0xE1E0, 0xE1E1 -> 145
                         0xE180 -> 5
-                        in 0xE181..0xE189 -> 19
+                        in 0xE181..0xE18A -> 19
                         0xE194 -> 32
                         0xE195 -> 87
                         0xE196 -> 249
@@ -288,7 +297,9 @@ class AtlasMenuTest {
                 assertTrue(height <= 174, "${screen.id} requires $height vertical pixels between the native header and footer")
                 // Minecraft's GridLayout uses the maximum width of each column across full rows.
                 if (rows.isNotEmpty()) {
-                    val columns = (0 until screen.columns).sumOf { column -> rows.maxOf { it[column].width } }
+                    val full = rows.filter { it.size == screen.columns }
+                    val columns = (0 until screen.columns).sumOf { column -> full.maxOf { it[column].width } }
+                    if (rows.last().size < screen.columns) assertTrue(rows.last().single().width <= 300)
                     assertTrue(columns + 2 * (screen.columns - 1) <= 300, screen.id)
                 }
                 val labels = listOf(screen.title, screen.body.single().text) + screen.buttons.map { it.label }
@@ -344,7 +355,7 @@ class AtlasMenuTest {
                     val sprite = if (fish == Species.SKOREN) (if (known) 0xE1C0 else 0xE1C1)
                         else (if (known) 0xE1A0 else 0xE1B0) + fish.ordinal
                     assertTrue(details.contains(sprite.toChar()))
-                    assertTrue(details.contains((AtlasArt.BAIT + fish.bait.ordinal).toChar()))
+                    assertTrue(details.contains(AtlasArt.baitIcon(fish.bait).toChar()))
                 }
                 if (!known) for (screen in listOf(card, tips)) {
                     val content = screen.title.plain() + screen.externalTitle.plain() + screen.body.single().text.plain() +
@@ -353,7 +364,7 @@ class AtlasMenuTest {
                 }
                 assertEquals(4, help.lines().size)
                 if (fish == Species.SKOREN) {
-                    assertTrue(help.contains("тесто у тростника или кувшинки"))
+                    assertTrue(help.contains("пиво у тростника или кувшинки"))
                     assertTrue(help.contains("Трофей"))
                 } else assertTrue(help.contains(fish.bite.title))
             }

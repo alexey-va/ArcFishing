@@ -32,10 +32,21 @@ internal object AtlasArt {
     const val BACK = 0xE16A
     const val GAME = 0xE16B
     const val BLUE = 0xE16E
-    const val BAIT = 0xE170
     const val FLAG = 0xE175
     const val BOOK_ICON = 0xE176
     const val FLOAT = 0xE177
+
+    // Atlas rows 5–8 are reserved for the flag, book, float and fishing mode.
+    private val Bait.iconRow: Int get() = when (this) {
+        Bait.NONE -> 0
+        Bait.WORM -> 1
+        Bait.DOUGH -> 2
+        Bait.SHRIMP -> 3
+        Bait.GLOW -> 4
+        Bait.BEER -> 9
+    }
+
+    fun baitIcon(bait: Bait) = 0xE170 + bait.iconRow
 
     private const val WIDTH = HALF * 2 + 2
     private val font = Key.key("arc:fishing")
@@ -86,7 +97,7 @@ internal object AtlasArt {
                 center(234, Component.text("Цель", cream))
             } else {
                 val fishing = view.enabled && view.supported
-                at(191, glyph(0xE181 + if (fishing) view.bait.ordinal else 7), 19)
+                at(191, glyph(0xE181 + if (fishing) view.bait.iconRow else 7), 19)
                 write(213, Component.text(if (fishing) "На крючке" else "Режим", cream))
             }
         }
@@ -122,10 +133,10 @@ internal object AtlasArt {
                 1 -> center(72, Component.text("Трофей", cream))
                 2 -> center(72, Component.text("до ${Species.SKOREN.maxCm} см", mint))
                 4 -> {
-                    at(187, glyph(0xE181 + Species.SKOREN.bait.ordinal), 19)
+                    at(187, glyph(0xE181 + Species.SKOREN.bait.iconRow), 19)
                     center(230, Component.text("Только", WHITE))
                 }
-                5 -> center(230, Component.text("на тесто", cream))
+                5 -> center(230, Component.text("на ${Species.SKOREN.bait.title.lowercase()}", cream))
             }
         }
     }
@@ -183,7 +194,7 @@ internal object AtlasArt {
                     2 -> center(52, best)
                     8 -> {
                         legend(63, FLOAT, place)
-                        legend(184, BAIT + fish.bait.ordinal, bait)
+                        legend(184, baitIcon(fish.bait), bait)
                     }
                 }
             }

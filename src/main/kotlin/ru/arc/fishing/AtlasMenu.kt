@@ -238,9 +238,9 @@ internal class AtlasMenu(
         if (compact) {
             val caption = if (view.enabled || view.busy) "Наживка" else "Включить игры"
             val hint = if (view.enabled) text(name).append(Component.newline()).append(text(view.bait.title, MINT)) else text(name)
-            return shortButton(view, "gear", caption, AtlasArt.SHORT_GREEN, AtlasArt.BAIT + view.bait.ordinal, hint) { show(it, ::gear) }
+            return shortButton(view, "gear", caption, AtlasArt.SHORT_GREEN, AtlasArt.baitIcon(view.bait), hint) { show(it, ::gear) }
         }
-        val label = if (view.packed) AtlasArt.control(AtlasArt.GREEN, text(name, WHITE), AtlasArt.BAIT + view.bait.ordinal)
+        val label = if (view.packed) AtlasArt.control(AtlasArt.GREEN, text(name, WHITE), AtlasArt.baitIcon(view.bait))
             else text("$name ›", WHITE)
         return button("gear", label) { show(it, ::gear) }
     }
@@ -266,6 +266,17 @@ internal class AtlasMenu(
             )
         }
         val buttons = buildList {
+            if (view.supported && !view.busy && view.enabled) for (bait in Bait.entries) {
+                val selected = bait == view.bait
+                val label = if (selected) text("✔ ${bait.title}", GREEN) else text("○ ${bait.title}", WHITE)
+                val control = if (view.packed) AtlasArt.control(if (selected) AtlasArt.SHORT_GREEN else AtlasArt.SHORT_BLUE,
+                    if (selected) label else text(bait.title, WHITE), AtlasArt.baitIcon(bait), HALF) else label
+                add(button("bait_${bait.ordinal}", control, text(bait.description), HALF) { player ->
+                    val now = snapshot(player)
+                    if (now.supported && !now.busy && now.enabled && now.bait != bait) changeBait(player, bait)
+                    show(player, ::gear)
+                })
+            }
             if (view.supported && !view.busy && view.canToggle) {
                 val label = if (view.enabled) text("Вернуться к обычной ловле", WHITE) else text("Включить ловлю по атласу", GREEN)
                 val control = if (view.packed) AtlasArt.control(AtlasArt.WOOD, label, AtlasArt.FLOAT) else label
@@ -275,24 +286,13 @@ internal class AtlasMenu(
                     show(player, ::gear)
                 })
             }
-            if (view.supported && !view.busy && view.enabled) for (bait in Bait.entries) {
-                val selected = bait == view.bait
-                val label = if (selected) text("✔ ${bait.title}", GREEN) else text("○ ${bait.title}", WHITE)
-                val control = if (view.packed) AtlasArt.control(if (selected) AtlasArt.GREEN else AtlasArt.BLUE,
-                    if (selected) label else text(bait.title, WHITE), AtlasArt.BAIT + bait.ordinal) else label
-                add(button("bait_${bait.ordinal}", control, text(bait.description)) { player ->
-                    val now = snapshot(player)
-                    if (now.supported && !now.busy && now.enabled && now.bait != bait) changeBait(player, bait)
-                    show(player, ::gear)
-                })
-            }
         }
         val title = when {
             !view.supported -> "Где ловить"
             view.canToggle -> "Наживка и режим"
             else -> "Наживка"
         }
-        return page(view, "fishing.gear", title, lines, buttons)
+        return page(view, "fishing.gear", title, lines, buttons, columns = if (buttons.size > 1) 2 else 1)
     }
 
     internal fun guide(view: AtlasView) = guidePage(
@@ -370,10 +370,11 @@ internal class AtlasMenu(
 
     private fun page(
         view: AtlasView, id: String, title: String, lines: List<Component>, buttons: List<PaperDialogButton>,
+        columns: Int = 1,
     ) = PaperDialogScreen(
         title = if (view.packed) AtlasArt.title(title) else text(title, CYAN), externalTitle = text(title, CYAN),
         body = listOf(if (view.packed) AtlasArt.paper(lines) else body(lines)),
-        buttons = buttons, id = id,
+        buttons = buttons, id = id, columns = columns,
     )
 
     private fun ReelKind.label() = when (this) {
@@ -404,7 +405,7 @@ internal class AtlasMenu(
         val GREEN = TextColor.color(0x9BD48D)
         val GOLD = TextColor.color(0xF4D87A)
         val MINT = TextColor.color(0x85DFC4)
-        val TROPHY_CLUE = text("Только тесто у тростника или кувшинки.", MINT)
+        val TROPHY_CLUE = text("Только ${Species.SKOREN.bait.title.lowercase()} у тростника или кувшинки.", MINT)
 
         fun text(value: String, color: TextColor = BODY) = Component.text(value, color)
 

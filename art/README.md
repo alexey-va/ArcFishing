@@ -12,3 +12,5 @@
 Скрипты `atelier.lua` и `reel.lua` воспроизводят рамки, кнопки и шкалы. Запуск из корня проекта через `aseprite -b --script art/atelier.lua` или `aseprite -b --script art/reel.lua` перезапишет соответствующие исходники и PNG. Сохраните ручные правки перед повторной генерацией. Для изменения отдельной рыбы отредактируйте исходник и экспортируйте его с исходным размером.
 
 Чтобы переиздать только таблицу и кнопки со справкой, выполните `aseprite -b --script-param index-only=1 --script art/atelier.lua`. Для этого нужны исходники `atlas_bay.aseprite` и `rows.aseprite`.
+
+Для отдельного экспорта `atlas_icons` выполните `aseprite -b --script-param icons-only=1 --script art/atelier.lua`. Десятая ячейка с кружкой пива соответствует U+E179 в строке и U+E18A в шапке.

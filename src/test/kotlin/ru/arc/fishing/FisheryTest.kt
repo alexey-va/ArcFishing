@@ -33,15 +33,27 @@ class FisheryTest {
     }
 
     @Test
-    fun `the pigfish requires dough and reeds with a separate roll before weighting`() {
+    fun `the pigfish requires beer and reeds with a separate roll before weighting`() {
         val zero = object : Random() { override fun nextBits(bitCount: Int) = 0 }
         val one = object : Random() { override fun nextBits(bitCount: Int) = if (bitCount == 0) 0 else 1 }
         for (water in Spot.entries) for (bait in Bait.entries) for (bite in Bite.entries) {
-            val eligible = water == Spot.REEDS && bait == Bait.DOUGH
+            val eligible = water == Spot.REEDS && bait == Bait.BEER
             assertEquals(eligible, Species.pick(water, bait, bite, zero) == Species.SKOREN)
             assertNotEquals(Species.SKOREN, Species.pick(water, bait, bite, one))
             assertTrue(Species.regular.all { it.weight(water, bait, bite) in 1..7 })
         }
+        val trophyRoll = object : Random() {
+            override fun nextBits(bitCount: Int): Int = error("Expected a bounded trophy roll")
+            override fun nextInt(until: Int): Int {
+                assertEquals(8, until)
+                return 0
+            }
+        }
+        assertEquals(Species.SKOREN, Species.pick(Spot.REEDS, Bait.BEER, Bite.NORMAL, trophyRoll))
+        assertEquals(2, Bait.DOUGH.ordinal)
+        assertEquals(5, Bait.BEER.ordinal)
+        assertEquals(7, Species.WOODSKIP.weight(Spot.REEDS, Bait.DOUGH, Bite.DAWN))
+        assertEquals(5, Species.WOODSKIP.weight(Spot.REEDS, Bait.BEER, Bite.DAWN))
         assertEquals(7, Species.PIKE.weight(Spot.REEDS, Bait.WORM, Bite.RAIN))
         assertEquals(1, Species.PIKE.weight(Spot.DEEP, Bait.NONE, Bite.NORMAL))
         assertEquals(17, Species.entries.map { it.id }.distinct().size)

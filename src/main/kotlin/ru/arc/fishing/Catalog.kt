@@ -17,6 +17,7 @@ internal enum class Bait(val title: String, val description: String) {
     DOUGH("Тесто", "Клюют карп, кефаль, золотая рыбка и древолаз."),
     SHRIMP("Креветка", "Привлекает тунца, луциана, сардину и осьминога."),
     GLOW("Светлячок", "Привлекает медуз, рыбу-луну и лосося Пустоты."),
+    BEER("Пиво", "На пиво у тростника или кувшинки клюёт трофей."),
 }
 
 internal enum class Bite(val title: String) {
@@ -69,8 +70,8 @@ internal enum class Species(
         "В подземной заводи под полной луной загорается голубой фонарик.", Bite.MOON, 50043),
     PINK("pink_jellyfish", "Розовая медуза", 3, 45, Spot.SEA, Bait.GLOW, ReelKind.STRIKE, 0xf8a6da,
         "В полнолуние у морского берега пульсирует розовый колокол.", Bite.MOON, 50046),
-    SKOREN("skoren", "Скорен", 12, 75, Spot.REEDS, Bait.DOUGH, ReelKind.CHASE, 0xffa6bd,
-        "За тростником слышно хрюканье. Закиньте туда кусочек теста.", Bite.NORMAL, 50170);
+    SKOREN("skoren", "Скорен", 12, 75, Spot.REEDS, Bait.BEER, ReelKind.CHASE, 0xffa6bd,
+        "За тростником слышно хрюканье. Попробуйте пиво.", Bite.NORMAL, 50170);
 
     fun weight(water: Spot, lure: Bait, weather: Bite): Int {
         require(this != SKOREN)
@@ -81,7 +82,7 @@ internal enum class Species(
     companion object {
         val regular = entries.filter { it != SKOREN }
         fun pick(spot: Spot, bait: Bait, bite: Bite, random: Random): Species {
-            if (spot == Spot.REEDS && bait == Bait.DOUGH && random.nextInt(8) == 0) return SKOREN
+            if (spot == SKOREN.spot && bait == SKOREN.bait && random.nextInt(8) == 0) return SKOREN
             var point = random.nextInt(regular.sumOf { it.weight(spot, bait, bite) })
             return regular.first { point -= it.weight(spot, bait, bite); point < 0 }
         }
