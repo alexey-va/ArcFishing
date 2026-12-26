@@ -11,11 +11,34 @@ import ru.arc.fishing.ReelKind.TENSION
 import ru.arc.fishing.ReelState.LOST
 import ru.arc.fishing.ReelState.RUNNING
 import ru.arc.fishing.ReelState.WON
+import kotlin.math.abs
 
 class ReelGameTest {
     private val plain = PlainTextComponentSerializer.plainText()
     private fun ReelGame.line() = plain.serialize(hud())
     private fun ReelGame.track() = line().split("  ")[1]
+
+    private data class Frame(val marker: Int, val zone: IntRange)
+
+    // Measure the actual glyph advances in the outgoing component, independently of the simulation.
+    private fun ReelGame.frame(): Frame {
+        var x = 0
+        var band = IntRange.EMPTY
+        for (code in plain.serialize(hud(packed = true)).codePoints().toArray()) {
+            when (code) {
+                in 0xE200..0xE203 -> x += 255
+                in 0xF9F00..0xF9F09 -> x += 1 shl (code - 0xF9F00)
+                in 0xF9F10..0xF9F19 -> x -= 1 shl (code - 0xF9F10)
+                in 0xE210..0xE217 -> {
+                    val width = if (code % 2 == 0) 40 else 56
+                    band = x until x + width
+                    x += width + 1
+                }
+                in 0xE220..0xE224 -> return Frame(x + 4, band)
+            }
+        }
+        error("No marker in running game")
+    }
 
     @Test
     fun `pack uses the same strike window and keeps the inputs and cue readable`() {
@@ -70,35 +93,41 @@ class ReelGameTest {
     @Test
     fun `strike accepts both visible edges on both passes and rejects the adjacent ticks`() {
         for (assisted in listOf(false, true)) {
-            val scale = ReelGame(STRIKE, 42, assisted).track()
-            val left = scale.indexOf('=')
-            val right = scale.lastIndexOf('=')
-            assertEquals(if (assisted) 7 else 5, right - left + 1)
-            for (pass in listOf(left..right, (32 - right)..(32 - left))) {
-                val first = 12 + 2 * pass.first
-                val last = 12 + 2 * pass.last + 1
-                for (tick in listOf(first - 1, first, last, last + 1)) {
-                    val game = ReelGame(STRIKE, 42, assisted)
-                    repeat(tick) { game.tick() }
-                    val inside = tick in first..last
-                    assertEquals(inside, "Клик" in game.line())
-                    assertEquals(if (inside) WON else RUNNING, game.click())
-                    if (!inside) assertTrue("Мимо" in game.line())
-                }
+            val game = ReelGame(STRIKE, 42, assisted)
+            val zone = game.frame().zone
+            assertEquals(if (assisted) 56 else 40, zone.count())
+            var previous = game.frame().marker
+            var crossings = 0
+            repeat(100) { tick ->
+                assertEquals(RUNNING, game.tick())
+                val marker = game.frame().marker
+                if (tick >= 12) assertTrue(abs(marker - previous) in 1..3)
+                if ((marker in zone) != (previous in zone)) crossings++
+                previous = marker
+                val attempt = ReelGame(STRIKE, 42, assisted)
+                repeat(tick + 1) { attempt.tick() }
+                assertEquals(marker in zone, "Клик!" in attempt.line())
+                assertEquals(if (marker in zone) WON else RUNNING, attempt.click())
+                if (marker !in zone) assertTrue("Мимо" in attempt.line())
             }
+            assertEquals(4, crossings)
+            assertEquals(46, previous)
         }
     }
 
     @Test
     fun `a missed strike can be retried after a pause on the return pass`() {
         val game = ReelGame(STRIKE, 7)
-        repeat(12 + 2 * game.track().indexOf('=') - 1) { game.tick() }
+        while (game.frame().marker + 3 < game.frame().zone.first) game.tick()
         assertEquals(RUNNING, game.click())
         game.tick()
         assertEquals(RUNNING, game.click())
-        repeat(12) { game.tick() }
-        assertFalse("Клик" in game.line())
-        repeat(32) {
+        repeat(11) {
+            game.tick()
+            assertFalse("Клик" in game.line())
+        }
+        while (game.frame().marker in game.frame().zone) game.tick()
+        repeat(60) {
             if ("Клик" in game.line()) {
                 assertEquals(WON, game.click())
                 return
@@ -111,35 +140,89 @@ class ReelGameTest {
     @Test
     fun `pulling through the danger zone breaks the line and duplicate input cannot pull twice`() {
         val game = ReelGame(TENSION, 0)
-        repeat(5) {
-            assertEquals(RUNNING, game.click())
-            val afterPull = game.line()
-            assertEquals(RUNNING, game.click())
-            assertEquals(afterPull, game.line())
-            repeat(4) { game.tick() }
+        var frame = game.frame()
+        var danger = false
+        for (tick in 0..60) {
+            if (tick % 4 == 0) {
+                repeat(2) { assertEquals(RUNNING, game.click()) }
+                assertEquals(frame, game.frame())
+            }
+            if (game.tick() == LOST) break
+            val next = game.frame()
+            assertTrue(next.marker - frame.marker in 0..3)
+            frame = next
+            if (frame.marker >= 154 && "Пауза" in game.line()) danger = true
         }
-        assertEquals(14, game.track().indexOf('●'))
-        assertTrue("Пауза" in game.line())
-        assertEquals(LOST, game.click())
+        assertTrue(danger)
+        assertTrue(frame.marker in 171..173)
         assertEquals("Леска порвалась", game.line())
+        assertEquals(LOST, game.click())
         assertEquals(LOST, game.tick())
+    }
+
+    @Test
+    fun `a pull that will reach the band does not flash another pull cue before it stops`() {
+        val game = ReelGame(TENSION, 10)
+        repeat(62) { age ->
+            if (age == 26 || age == 38) game.click()
+            game.tick()
+        }
+        assertTrue("Тяните" in game.line())
+        game.click()
+        repeat(7) {
+            game.tick()
+            assertTrue("Пауза" in game.line())
+        }
+        game.tick()
+        assertTrue("Тяните" in game.line())
     }
 
     @Test
     fun `fish reverses and the chase marker stays on the track at both extremes`() {
         val game = ReelGame(CHASE, Int.MIN_VALUE)
         assertTrue("<><" in game.track())
-        repeat(42) { game.tick() }
+        fun step() {
+            val before = game.frame()
+            assertEquals(RUNNING, game.tick())
+            val after = game.frame()
+            assertTrue(abs(after.zone.first - before.zone.first) in 1..2)
+            assertTrue(abs(after.marker - before.marker) <= 3)
+            assertTrue(after.marker in 46..174)
+        }
+        repeat(42) { step() }
         assertTrue("><>" in game.track())
         assertEquals(0, game.track().indexOf('●'))
-        repeat(8) {
+        repeat(14) {
+            val before = game.frame()
             game.click()
-            repeat(4) { game.tick() }
+            assertEquals(before, game.frame())
+            repeat(4) { step() }
         }
-        game.click()
+        assertEquals(174, game.frame().marker)
         assertEquals(16, game.track().indexOf('●'))
-        repeat(96) { game.tick() }
+        repeat(104) { step() }
+        assertEquals(46, game.frame().marker)
         assertEquals(0, game.track().indexOf('●'))
+    }
+
+    @Test
+    fun `progress counts exactly the ticks with the pointer inside the painted band`() {
+        for ((kind, goal) in mapOf(TENSION to 64, CHASE to 80)) for (help in listOf(false, true)) {
+            val game = ReelGame(kind, 7, help)
+            var count = 0
+            for (age in 0..200) {
+                if (age % 6 == 0 && ("Тяните" in game.line() || "Клик" in game.line())) game.click()
+                if (game.tick() == WON) break
+                val frame = game.frame()
+                val inside = frame.marker in frame.zone
+                if (inside) count++
+                val visible = game.track().count { it in "■≈<>" }
+                assertEquals((if (help) 7 else 5) - (if (inside) 1 else 0), visible)
+                assertTrue("  ${100 * count / goal}%  " in game.line())
+            }
+            assertEquals(goal - 1, count)
+            assertEquals(WON, game.tick())
+        }
     }
 
     @Test

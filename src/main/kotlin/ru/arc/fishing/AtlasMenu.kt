@@ -5,7 +5,6 @@ import net.kyori.adventure.text.JoinConfiguration
 import net.kyori.adventure.text.format.NamedTextColor.WHITE
 import net.kyori.adventure.text.format.TextColor
 import org.bukkit.entity.Player
-import ru.arc.paper.menu.DialogTextLayout
 import ru.arc.paper.menu.PaperDialogActionId
 import ru.arc.paper.menu.PaperDialogBody
 import ru.arc.paper.menu.PaperDialogButton
@@ -136,48 +135,42 @@ internal class AtlasMenu(
         if (now.supported && now.target == before.target) select(player, if (before.target == fish) null else fish)
     }
 
-    private fun learnButton(view: AtlasView): PaperDialogButton {
-        val label = if (view.packed) AtlasArt.control(AtlasArt.BOOK, text("Как ловить", WHITE)) else text("Как ловить ›", WHITE)
-        return button("learn", label) { show(it, ::guide) }
+    private fun learnButton(
+        view: AtlasView, name: String = "Как ловить", hint: Component = Component.empty(),
+        open: (AtlasView) -> PaperDialogScreen = ::guide,
+    ): PaperDialogButton {
+        val label = if (view.packed) AtlasArt.control(AtlasArt.BOOK, text(name, WHITE)) else text("$name ›", WHITE)
+        return button("learn", label, hint) { show(it, open) }
+    }
+
+    private fun conditions(fish: Species): List<Component> {
+        if (fish == Species.SKOREN) return listOf(
+            text("Только тесто у тростника или кувшинки.", MINT),
+            text("Трофей. Матео его не принимает.", GOLD),
+        )
+        val where = when (fish.spot) {
+            Spot.REEDS -> "У тростника или кувшинки."
+            Spot.DEEP -> "Под поплавком от 6 блоков воды."
+            Spot.CAVE -> "Водоём ниже Y 48 без света с неба."
+            else -> fish.spot.description
+        }
+        return listOf(text(where), text("Хороший клёв  ·  ").append(text(fish.bite.title, GOLD)))
+    }
+
+    internal fun tips(view: AtlasView, fish: Species): PaperDialogScreen {
+        val lines = conditions(fish) + listOf(text(fish.kind.firstStep(view.packed), CYAN), text(fish.kind.secondStep()))
+        return page(view, "fishing.tips", fish.kind.label(), lines, listOf(learnButton(view, "Все правила")))
     }
 
     internal fun detail(view: AtlasView, fish: Species): PaperDialogScreen {
         val entry = view.journal[fish.id]
         val selected = view.target == fish
-        val lines = buildList {
-            if (entry == null) {
-                addAll(wrap(fish.clue, 176, GOLD))
-                while (size < 3) add(Component.empty())
-                add(text(if (view.ready) "Имя появится после поимки." else "Статистика недоступна."))
-            } else {
-                val length = "Длина от ${fish.minCm} до ${fish.maxCm} см"
-                add(text(if (fish == Species.SKOREN) "Рыба-свинья" else length, TextColor.color(fish.color)))
-                add(text("Поймано ").append(text(entry.count.toString(), GOLD)))
-                add(text("Рекорд ").append(text(formatLength(entry.bestMm), GOLD)))
-                add(when {
-                    fish == Species.SKOREN -> text(length)
-                    view.spot != null -> text("Сейчас здесь — ").append(text(view.spot.title, CYAN))
-                    else -> Component.empty()
-                })
-            }
-            val spot = text(fish.spot.title, CYAN).append(text("  ·  ")).append(text(fish.bait.title, MINT))
-            if (fish == Species.SKOREN) {
-                add(text("Только здесь  ·  ").append(spot))
-                add(text("Трофей. Матео его не принимает.", GOLD))
-            } else {
-                add(text("Чаще клюёт  ·  ").append(spot))
-                add(text("Хороший клёв  ·  ").append(text(fish.bite.title, GOLD)))
-            }
-            add(text(when (fish.spot) {
-                Spot.REEDS -> "У тростника или кувшинки."
-                Spot.DEEP -> "Глубина под поплавком — от 6 блоков."
-                Spot.CAVE -> "Водоём ниже Y 48 без света с неба."
-                else -> fish.spot.description
-            }))
-            add(text(fish.kind.label(), GOLD))
-            add(text(fish.kind.firstStep(view.packed)))
-            add(text(fish.kind.secondStep()))
-        }
+        val title = if (entry != null && fish == Species.SKOREN) "${fish.title} · рыба-свинья" else view.name(fish)
+        val best = text(entry?.let { formatLength(it.bestMm) } ?: if (view.ready) "—" else "…", GOLD)
+        val place = text(fish.spot.title, CYAN)
+        val bait = text(fish.bait.title, MINT)
+        val card = if (view.packed) AtlasArt.card(fish, entry != null, best, place, bait)
+            else body(listOf(text("Рекорд  ").append(best), place.append(text("  ·  ")).append(bait)))
         val buttons = buildList {
             if (view.supported) {
                 val caption = text(if (selected) "Снять цель" else "Выбрать целью", WHITE)
@@ -189,9 +182,24 @@ internal class AtlasMenu(
                 })
                 add(gearButton(view))
             }
-            add(learnButton(view))
+            val hint = buildList {
+                add(Component.empty())
+                add(text(fish.kind.label(), CYAN))
+                addAll(conditions(fish))
+                add(Component.empty())
+                if (entry != null) {
+                    add(text("Поймано ${entry.count}  ·  ${fish.minCm}–${fish.maxCm} см"))
+                } else {
+                    add(text(if (view.ready) "Имя откроется после поимки." else "Статистика недоступна."))
+                }
+                add(Component.empty())
+            }
+            add(learnButton(view, hint = Component.join(JoinConfiguration.newlines(), hint)) { tips(it, fish) })
         }
-        return page(view, "fishing.species", view.name(fish), lines, buttons, fish)
+        return PaperDialogScreen(
+            title = if (view.packed) AtlasArt.title(title) else text(title, CYAN), externalTitle = text(title, CYAN),
+            body = listOf(card), buttons = buttons, id = "fishing.species",
+        )
     }
 
     private fun gearButton(view: AtlasView): PaperDialogButton {
@@ -262,17 +270,17 @@ internal class AtlasMenu(
             return icon.append(text(if (right) "ПКМ" else "ЛКМ", GOLD))
         }
         val lines = buildList {
-            add(text("Забросьте обычную удочку в воду."))
-            add(text("При сигнале ").append(text("«Клюёт!»", GOLD)).append(text(" нажмите ")).append(key(true)))
+            add(Component.empty())
+            add(text("Забросьте удочку. ").append(text("Клюёт? ", GOLD)).append(key(true)))
             add(text("В игре нажимайте ").append(key(false)).append(text(" или ")).append(key(true)))
-            add(text("Для отмены смените слот."))
+            add(Component.empty())
             for (kind in ReelKind.entries) {
                 add(text(kind.label(), CYAN))
                 add(text(kind.firstStep(view.packed)))
-                add(text(kind.secondStep()))
+                add(Component.empty())
             }
-            add(text("Когда клюёт", CYAN))
-            add(text("Дождь, полнолуние или утренняя зорька."))
+            add(text("Отмена — смените слот", CYAN))
+            add(Component.empty())
         }
         return page(view, "fishing.guide", "Как ловить", lines,
             if (view.supported) listOf(gearButton(view)) else emptyList())
@@ -280,25 +288,11 @@ internal class AtlasMenu(
 
     private fun page(
         view: AtlasView, id: String, title: String, lines: List<Component>, buttons: List<PaperDialogButton>,
-        species: Species? = null,
     ) = PaperDialogScreen(
         title = if (view.packed) AtlasArt.title(title) else text(title, CYAN), externalTitle = text(title, CYAN),
-        body = listOf(if (view.packed) AtlasArt.paper(lines, species, species?.id in view.journal) else body(lines)),
+        body = listOf(if (view.packed) AtlasArt.paper(lines) else body(lines)),
         buttons = buttons, id = id,
     )
-
-    private fun wrap(value: String, width: Int, color: TextColor): List<Component> = buildList {
-        var line = ""
-        for (word in value.split(' ')) {
-            val next = if (line.isEmpty()) word else "$line $word"
-            if (requireNotNull(DialogTextLayout.naturalWidth(text(next))) <= width) line = next
-            else {
-                add(text(line, color))
-                line = word
-            }
-        }
-        add(text(line, color))
-    }
 
     private fun ReelKind.label() = when (this) {
         ReelKind.STRIKE -> "Подсечка"

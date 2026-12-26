@@ -1,6 +1,6 @@
 -- «Атлас рыбака». Native pixel grids for the Minecraft Java dialog.
 -- Run with Aseprite in batch mode. All drawing is on editable RGB layers.
-local root = "./"
+local root = app.params["atlas"] or "./"
 local sprite, canvas, layer, ox, oy
 local function start(w,h)
   sprite=Sprite(w,h,ColorMode.RGB)

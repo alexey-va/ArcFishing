@@ -51,7 +51,7 @@ internal class FishingSession(
     ) {
         val hint = BossBar.bossBar(game.hint(packed), 1f, BossBar.Color.BLUE, BossBar.Overlay.PROGRESS)
         var lastClick = player.ticksLived
-        var lastBar: Component? = null
+        var lastBar = game.hud(packed)
     }
 
     private val casts = mutableMapOf<UUID, Cast>()
@@ -147,7 +147,7 @@ internal class FishingSession(
                 val fight = Fight(cast, p, fish, p.inventory.itemInMainHand.clone(), game, anglers.packed(p, settings.art))
                 fights[id] = fight
                 p.showBossBar(fight.hint)
-                p.sendActionBar(game.hud(fight.packed))
+                p.sendActionBar(fight.lastBar)
                 p.playSound(p.location, Sound.ENTITY_FISHING_BOBBER_SPLASH, .5f, 1.15f)
             }
             else -> casts.remove(id)
@@ -164,7 +164,10 @@ internal class FishingSession(
         if (event.hand != EquipmentSlot.HAND || p.ticksLived - fight.lastClick < 2) return
         fight.lastClick = p.ticksLived
         if (!valid(fight)) return cancel(p)
-        advance(fight, fight.game.click())
+        // Check a strike against the frame already on screen. Pulls change the next simulation step.
+        // Rendering a second moving frame here would make two packets arrive together after a click.
+        val result = fight.game.click()
+        if (result != ReelState.RUNNING) advance(fight, result)
     }
 
     private fun valid(fight: Fight): Boolean {

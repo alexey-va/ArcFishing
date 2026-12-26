@@ -14,11 +14,12 @@ internal enum class ReelKind { STRIKE, TENSION, CHASE }
 
 internal enum class ReelState { RUNNING, WON, LOST }
 
-/** One server tick per step. The visible cells are also the hit test. */
+/** One server tick per step. Positions are in GUI pixels from the first marker's centre. */
 internal class ReelGame(val kind: ReelKind, seed: Int, assisted: Boolean = false) {
     private val random = Random(seed)
     private val radius = if (assisted) 3 else 2
-    private val driftTicks = if (assisted) 7 else 6
+    private val halfWidth = radius * CELL + CELL / 2
+    private val driftTicks = if (kind == ReelKind.CHASE && assisted) 7 else 6
     private val deadline = 20 * (when (kind) {
         ReelKind.STRIKE -> 8
         ReelKind.TENSION -> 12
@@ -29,14 +30,17 @@ internal class ReelGame(val kind: ReelKind, seed: Int, assisted: Boolean = false
     private var age = 0
     private var readyAt = 0
     private var progress = 0
-    private var marker = if (kind == ReelKind.TENSION) 2 else 0
-    private var target = if (kind == ReelKind.TENSION) 8 else random.nextInt(8, 12)
-    private val zone get() = target - radius..target + radius
+    private var marker = if (kind == ReelKind.TENSION) 2 * CELL else 0
+    private var target = CELL * if (kind == ReelKind.TENSION) 8 else random.nextInt(8, 12)
+    private val zone get() = target - halfWidth until target + halfWidth
+    private var pullUntil = -1
+    private var pullSpeed = 0
+    // At most 3 px per powered tick and 1 px while braking. Only the cue looks ahead.
+    private val pullEnd get() = marker + (3 * (pullUntil - age) + 1).coerceAtLeast(0)
 
     private var surge = false
     private var changeAt = random.nextInt(6, 9) * 6
-    private var destination = random.nextInt(5, 7)
-    private var swimAt = 7
+    private var destination = random.nextInt(5, 7) * CELL
 
     fun tick(): ReelState {
         if (state != ReelState.RUNNING) return state
@@ -45,30 +49,31 @@ internal class ReelGame(val kind: ReelKind, seed: Int, assisted: Boolean = false
             state = ReelState.LOST
             return state
         }
-        when (kind) {
-            ReelKind.STRIKE -> {
-                val step = (age - 12).coerceAtLeast(0) / 2
-                marker = LAST - abs(LAST - step % (2 * LAST))
+        if (kind == ReelKind.STRIKE) {
+            // Ease into and out of each turn at 1 px, then cross the track at 3 px/tick.
+            val phase = (age - 12).coerceAtLeast(0) % (2 * PASS)
+            marker = (3 * (PASS - abs(PASS - phase)) - 2).coerceIn(0, LAST)
+            return state
+        }
+
+        // A single pull adds 2 + 5 × 4 + 2 pixels before drift. Repeated pulls sustain speed.
+        pullSpeed = if (age <= pullUntil) minOf(4, pullSpeed + 2) else maxOf(0, pullSpeed - 2)
+        val drift = step(driftTicks) * if (surge) 1 else -1
+        marker = (marker + minOf(3, pullSpeed + drift)).coerceIn(0, LAST)
+        if (kind == ReelKind.TENSION) {
+            if (marker == LAST) state = ReelState.LOST
+            if (age == changeAt) {
+                surge = !surge
+                changeAt += 6 * if (surge) random.nextInt(3, 5) else random.nextInt(6, 9)
             }
-            ReelKind.TENSION -> {
-                if (age % 6 == 0) move(if (surge) 1 else -1)
-                if (age == changeAt) {
-                    surge = !surge
-                    changeAt += 6 * if (surge) random.nextInt(3, 5) else random.nextInt(6, 9)
-                }
-            }
-            ReelKind.CHASE -> {
-                if (age % driftTicks == 0) move(-1)
-                if (age == swimAt) {
-                    target += destination.compareTo(target)
-                    if (target == destination) {
-                        destination = if (target < 8) random.nextInt(10, 13) else random.nextInt(5, 7)
-                    }
-                    swimAt += if (progress < goal / 2) 7 else 5
-                }
+        } else {
+            val speed = step(if (progress < goal / 2) 7 else 5)
+            target += (destination - target).coerceIn(-speed, speed)
+            if (target == destination) {
+                destination = CELL * if (target < 8 * CELL) random.nextInt(10, 13) else random.nextInt(5, 7)
             }
         }
-        if (kind != ReelKind.STRIKE && marker in zone) {
+        if (marker in zone) {
             progress++
             if (progress == goal) state = ReelState.WON
         }
@@ -84,15 +89,13 @@ internal class ReelGame(val kind: ReelKind, seed: Int, assisted: Boolean = false
         if (kind == ReelKind.STRIKE) {
             if (marker in zone) state = ReelState.WON
         } else {
-            move(3)
+            pullUntil = age + 6
         }
         return state
     }
 
-    private fun move(delta: Int) {
-        marker = (marker + delta).coerceIn(0, LAST)
-        if (kind == ReelKind.TENSION && marker == LAST) state = ReelState.LOST
-    }
+    /** Spread one scale division over the full interval without rounding away slow movement. */
+    private fun step(ticks: Int) = age * CELL / ticks - (age - 1) * CELL / ticks
 
     fun hint(packed: Boolean = false): Component {
         if (!packed) return textHint()
@@ -126,7 +129,7 @@ internal class ReelGame(val kind: ReelKind, seed: Int, assisted: Boolean = false
         return line.append(Component.text("  ")).append(cue()).build()
     }
 
-    /** Each of the 17 hit cells owns exactly 8 pixels, starting after the clock at x=42. */
+    /** The pointer's central pixel and both edges of the painted band define the hit test. */
     private fun illustratedBar(seconds: Int): Component = art.buttonLabel(254 + 4) {
         fun center(x: Int, text: Component) {
             val width = requireNotNull(DialogTextLayout.naturalWidth(text))
@@ -152,8 +155,8 @@ internal class ReelGame(val kind: ReelKind, seed: Int, assisted: Boolean = false
             ReelKind.CHASE -> 0xE224
         }
         at(0, glyph(board), 255)
-        at(42 + 8 * zone.first, glyph(band + radius - 2), 8 * (2 * radius + 1) + 1)
-        at(42 + 8 * marker, glyph(pointer), 10)
+        at(46 + zone.first, glyph(band + radius - 2), 2 * halfWidth + 1)
+        at(42 + marker, glyph(pointer), 10)
         center(26, Component.text("${seconds} с", if (seconds <= 3) RED else LIGHT))
         if (kind != ReelKind.STRIKE) center(194, Component.text("${100 * progress / goal}%", LIGHT))
         center(229, cue())
@@ -167,11 +170,12 @@ internal class ReelGame(val kind: ReelKind, seed: Int, assisted: Boolean = false
         }
         ReelKind.TENSION -> when {
             surge -> Component.text("Рывок", RED)
-            marker >= DANGER -> Component.text("Пауза", RED)
-            age >= readyAt && marker <= zone.first -> Component.text("Тяните", GOLD)
+            marker >= DANGER * CELL - CELL / 2 -> Component.text("Пауза", RED)
+            age >= readyAt && pullEnd <= zone.first + CELL / 2 -> Component.text("Тяните", GOLD)
             else -> Component.text("Пауза", LIGHT)
         }
-        ReelKind.CHASE -> if (age >= readyAt && marker < target) {
+        // Lead a departing fish by up to half a pull. Allow half a division for reaction time.
+        ReelKind.CHASE -> if (age >= readyAt && pullEnd < target + (destination - target).coerceIn(4, 12)) {
             Component.text("Клик →", GOLD)
         } else {
             Component.text("← Пауза", LIGHT)
@@ -180,9 +184,18 @@ internal class ReelGame(val kind: ReelKind, seed: Int, assisted: Boolean = false
 
     private fun scale(): Component {
         val bar = Component.text()
+        val first = (target + CELL / 2) / CELL - radius
+        val last = first + 2 * radius
+        // Rounding two moving points independently can show a miss as a hit on the text scale.
+        val nearest = (marker + CELL / 2) / CELL
+        val cell = when {
+            marker < zone.first -> minOf(nearest, first - 1)
+            marker > zone.last -> maxOf(nearest, last + 1)
+            else -> nearest.coerceIn(first, last)
+        }
         var offset = 0
         fun section(cells: String, color: TextColor) {
-            val index = marker - offset
+            val index = cell - offset
             if (index in cells.indices) {
                 if (index > 0) bar.append(Component.text(cells.take(index), color))
                 bar.append(Component.text("●", GOLD))
@@ -194,22 +207,22 @@ internal class ReelGame(val kind: ReelKind, seed: Int, assisted: Boolean = false
         }
         when (kind) {
             ReelKind.STRIKE -> {
-                section("-".repeat(zone.first), TRACK)
+                section("-".repeat(first), TRACK)
                 section("=".repeat(2 * radius + 1), GREEN)
-                section("-".repeat(LAST - zone.last), TRACK)
+                section("-".repeat(16 - last), TRACK)
             }
             ReelKind.TENSION -> {
-                section("□".repeat(zone.first), TRACK)
+                section("□".repeat(first), TRACK)
                 section("■".repeat(2 * radius + 1), GREEN)
-                section("□".repeat(DANGER - zone.last - 1), TRACK)
-                section("×".repeat(LAST - DANGER + 1), RED)
+                section("□".repeat(DANGER - last - 1), TRACK)
+                section("×".repeat(17 - DANGER), RED)
             }
             ReelKind.CHASE -> {
                 val wake = "≈".repeat(radius - 1)
                 val fish = if (destination > target) "><>" else "<><"
-                section("-".repeat(zone.first), TRACK)
+                section("-".repeat(first), TRACK)
                 section(wake + fish + wake, GREEN)
-                section("-".repeat(LAST - zone.last), TRACK)
+                section("-".repeat(16 - last), TRACK)
             }
         }
         return bar.build()
@@ -221,7 +234,9 @@ internal class ReelGame(val kind: ReelKind, seed: Int, assisted: Boolean = false
         fun glyph(point: Int) = Component.text(point.toChar().toString(), WHITE)
             .font(reelFont).shadowColor(ShadowColor.none())
 
-        const val LAST = 16
+        const val CELL = 8
+        const val LAST = 16 * CELL
+        const val PASS = (LAST + 4) / 3
         const val DANGER = 14
         val LIGHT = TextColor.color(0xD5E8FB)
         val TRACK = TextColor.color(0x94ADBF)

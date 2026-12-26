@@ -111,29 +111,48 @@ internal object AtlasArt {
         if (page != null) write(if (background == PREVIOUS) 20 else 6, Component.text(page.toString(), cream))
     }
 
-    /** The first four lines of a species page leave room for the original fish at 2×. */
-    fun paper(lines: List<Component>, species: Species? = null, known: Boolean = false): PaperDialogBody {
+    /** Ten native text rows reserve a 248×98 canvas. Only the record and the bottom legend carry text. */
+    fun card(fish: Species, known: Boolean, best: Component, place: Component, bait: Component): PaperDialogBody {
+        val portrait = when {
+            fish == Species.SKOREN -> if (known) 0xE1C0 else 0xE1C1
+            known -> 0xE1A0 + fish.ordinal
+            else -> 0xE1B0 + fish.ordinal
+        }
+        fun DialogDecoration.Row.legend(x: Int, icon: Int, value: Component) {
+            val left = x - (22 + requireNotNull(DialogTextLayout.naturalWidth(value))) / 2
+            at(left, glyph(icon), 19)
+            write(left + 22, value)
+        }
+        val rows = List(10) { index ->
+            frame(252) {
+                when (index) {
+                    0 -> {
+                        at(0, glyph(0xE196), 249)
+                        at(88, glyph(portrait), 73)
+                    }
+                    1 -> center(52, Component.text("Рекорд", cream))
+                    2 -> center(52, best)
+                    8 -> {
+                        legend(63, FLOAT, place)
+                        legend(184, BAIT + fish.bait.ordinal, bait)
+                    }
+                }
+            }
+        }
+        return PaperDialogBody(Component.join(JoinConfiguration.newlines(), rows), 260)
+    }
+
+    fun paper(lines: List<Component>): PaperDialogBody {
         val background = when (lines.size) {
             2 -> 0xE190
             4 -> 0xE191
-            10 -> 0xE192
             15 -> 0xE193
             else -> error("No illustrated page for ${lines.size} lines")
         }
         val rows = lines.mapIndexed { index, label ->
             frame(252) {
-                if (index == 0) {
-                    at(0, glyph(background), 249)
-                    if (species != null) {
-                        val portrait = when {
-                            species == Species.SKOREN -> if (known) 0xE1C0 else 0xE1C1
-                            known -> 0xE1A0 + species.ordinal
-                            else -> 0xE1B0 + species.ordinal
-                        }
-                        at(8, glyph(portrait), 49)
-                    }
-                }
-                if (species != null && index < 4) write(63, label) else center(124, label)
+                if (index == 0) at(0, glyph(background), 249)
+                center(124, label)
             }
         }
         return PaperDialogBody(Component.join(JoinConfiguration.newlines(), rows), 260)

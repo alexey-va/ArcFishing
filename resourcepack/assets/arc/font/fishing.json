@@ -132,9 +132,18 @@
     },
     {
       "type": "bitmap",
+      "file": "arc:font/fishing/atlas_card.png",
+      "height": 98,
+      "ascent": 12,
+      "chars": [
+        "\ue196"
+      ]
+    },
+    {
+      "type": "bitmap",
       "file": "arc:font/fishing/fish.png",
-      "height": 36,
-      "ascent": 10,
+      "height": 54,
+      "ascent": 3,
       "chars": [
         "\ue1a0\ue1a1\ue1a2\ue1a3\ue1a4\ue1a5\ue1a6\ue1a7",
         "\ue1a8\ue1a9\ue1aa\ue1ab\ue1ac\ue1ad\ue1ae\ue1af",
@@ -145,8 +154,8 @@
     {
       "type": "bitmap",
       "file": "arc:font/fishing/skoren.png",
-      "height": 36,
-      "ascent": 10,
+      "height": 54,
+      "ascent": 3,
       "chars": [
         "\ue1c0",
         "\ue1c1"

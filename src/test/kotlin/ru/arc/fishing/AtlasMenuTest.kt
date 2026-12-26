@@ -109,13 +109,14 @@ class AtlasMenuTest {
         assertFalse(last.body.single().text.plain().contains("Скорен"))
         assertTrue(last.body.single().text.plain().contains("Цель — Вид 17"))
         val card = menu.detail(caught.copy(packed = false), Species.SKOREN)
-        assertEquals("Скорен", card.title.plain())
-        val summary = card.body.single().text.plain()
-        for (fact in listOf("Рыба-свинья", "Поймано 17", "74,9 см", "Камыши", "Тесто", "Матео его не принимает")) {
-            assertTrue(summary.contains(fact), fact)
+        assertEquals("Скорен · рыба-свинья", card.title.plain())
+        assertEquals("Рекорд  74,9 см\nКамыши  ·  Тесто", card.body.single().text.plain())
+        val hint = card.buttons.single { it.id.value == "learn" }.tooltip.plain()
+        for (fact in listOf("Поймано 17", "тесто у тростника или кувшинки", "Трофей", "Матео его не принимает")) {
+            assertTrue(hint.contains(fact), fact)
         }
-        assertFalse(summary.contains(Bite.NORMAL.title))
-        assertTrue(menu.detail(caught, Species.TUNA).body.single().text.plain().contains(Bite.DAWN.title))
+        assertFalse(hint.contains(Bite.NORMAL.title))
+        assertTrue(menu.tips(caught, Species.TUNA).body.single().text.plain().contains(Bite.DAWN.title))
         val guide = menu.guide(view).body.single().text.plain()
         assertTrue(guide.contains("ЛКМ или ПКМ"))
         assertFalse(guide.contains("🂡"))
@@ -123,6 +124,8 @@ class AtlasMenuTest {
         val illustrated = menu.guide(fresh).body.single().text.plain()
         for (marker in listOf("поплавок", "бегунок", "стрелку")) assertTrue(illustrated.contains(marker))
         assertFalse(illustrated.contains("●"))
+        assertTrue(guide.lines().count { it.isNotBlank() } <= 10)
+        assertTrue(guide.contains("Отмена — смените слот"))
     }
 
     @Test
@@ -157,8 +160,9 @@ class AtlasMenuTest {
         )
         for (packed in listOf(true, false)) for (state in states) {
             val view = state.copy(packed = packed)
-            val screens = (0..4).map { menu.catalogue(view, it) } + Species.entries.map { menu.detail(view, it) } +
-                menu.gear(view) + menu.guide(view)
+            val screens = (0..4).map { menu.catalogue(view, it) } + Species.entries.flatMap {
+                listOf(menu.detail(view, it), menu.tips(view, it))
+            } + menu.gear(view) + menu.guide(view)
             for (screen in screens) {
                 val rows = screen.buttons.chunked(screen.columns)
                 val lines = screen.body.single().text.plain().split('\n')
@@ -170,7 +174,9 @@ class AtlasMenuTest {
                     assertTrue(labels.all { it.plain().any { ch -> ch.code in 0xE100..0xE1C1 } }, screen.id)
                     if (screen.id == "fishing.species") {
                         assertEquals(10, lines.size)
+                        assertTrue(lines.first().contains('\uE196'))
                         assertTrue(lines.first().any { it.code in 0xE1A0..0xE1C1 })
+                        assertTrue(lines.count { line -> line.any(Char::isLetterOrDigit) } <= 3)
                     }
                 } else {
                     assertFalse(labels.any { label ->
@@ -186,8 +192,42 @@ class AtlasMenuTest {
         val goal = menu.catalogue(caught.copy(target = Species.GOLD), 0).buttons.single { it.id.value == "pin_2" }
         assertTrue(goal.label.plain().contains('\uE161'))
         assertTrue(goal.tooltip.plain().contains("Снять цель"))
-        assertTrue(menu.detail(caught, Species.MULLET).body.single().text.plain().contains("Чаще клюёт"))
-        assertTrue(menu.detail(caught, Species.SKOREN).body.single().text.plain().contains("Только здесь"))
+    }
+
+    @Test
+    fun `cards keep the catch in focus and offer the right rules without revealing a hidden fish`() {
+        for (packed in listOf(true, false)) for (state in listOf(caught, fresh, fresh.copy(ready = false))) {
+            val view = state.copy(packed = packed)
+            val known = view.journal.isNotEmpty()
+            for (fish in Species.entries) {
+                val card = menu.detail(view, fish)
+                val details = card.body.single().text.plain()
+                val tips = menu.tips(view, fish)
+                val help = tips.body.single().text.plain()
+                assertEquals(listOf("target", "gear", "learn"), card.ids())
+                assertEquals("fishing.tips", tips.id)
+                assertEquals(listOf("learn"), tips.ids())
+                assertTrue(details.contains(fish.bait.title) && details.contains(fish.spot.title))
+                assertTrue(details.contains(if (known) formatLength(fish.maxCm * 10 - 1) else if (view.ready) "—" else "…"))
+                assertFalse(details.contains("Поймано") || details.contains("Клик") || details.contains("Матео"))
+                if (packed) {
+                    val sprite = if (fish == Species.SKOREN) (if (known) 0xE1C0 else 0xE1C1)
+                        else (if (known) 0xE1A0 else 0xE1B0) + fish.ordinal
+                    assertTrue(details.contains(sprite.toChar()))
+                    assertTrue(details.contains((AtlasArt.BAIT + fish.bait.ordinal).toChar()))
+                }
+                if (!known) for (screen in listOf(card, tips)) {
+                    val content = screen.title.plain() + screen.externalTitle.plain() + screen.body.single().text.plain() +
+                        screen.buttons.joinToString { it.label.plain() + it.tooltip.plain() }
+                    assertFalse(content.contains(fish.title) || content.contains("рыба-свинья"), content)
+                }
+                assertEquals(4, help.lines().size)
+                if (fish == Species.SKOREN) {
+                    assertTrue(help.contains("тесто у тростника или кувшинки"))
+                    assertTrue(help.contains("Трофей"))
+                } else assertTrue(help.contains(fish.bite.title))
+            }
+        }
     }
 
     private fun Component.plain() = PlainTextComponentSerializer.plainText().serialize(this)
