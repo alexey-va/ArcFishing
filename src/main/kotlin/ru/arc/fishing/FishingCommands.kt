@@ -84,7 +84,9 @@ internal class FishingCommands(
             "text" -> text(sender, page)
             "", "page", "art", "plain" -> {
                 if (verb == "art" || verb == "plain") anglers.images(sender, verb == "art")
-                if (sender.protocolVersion < 771) text(sender, page) else atlas.open(sender, page - 1)
+                // Behind a proxy Paper can report a legacy protocol for a client already using dialogs.
+                // ArcCore and ViaBackwards handle presentation. Only an explicit /fish text uses chat.
+                atlas.open(sender, page - 1)
             }
             else -> sender.sendMessage("/fish — атлас · /fish text — список · /fish bait — наживки")
         }

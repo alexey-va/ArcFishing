@@ -4,7 +4,7 @@ plugins {
 }
 
 group = "ru.ruscrafting"
-version = "0.1.0"
+version = "0.1.1"
 description = "Illustrated fishing atlas and angling games for RusCrafting"
 
 repositories {

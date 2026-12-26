@@ -65,4 +65,4 @@
 ./gradlew test shadowJar
 ```
 
-Устанавливайте `build/libs/ArcFishing-0.1.0.jar`. Проверка журнала с двумя подключениями к Redis вынесена в отдельное задание CI `redis-integration`.
+Устанавливайте `build/libs/ArcFishing-0.1.1.jar`. Проверка журнала с двумя подключениями к Redis вынесена в отдельное задание CI `redis-integration`.
