@@ -1,0 +1,28 @@
+{
+  "providers": [
+    {
+      "type": "space",
+      "advances": {" ": 4, "\u00a0": 4}
+    },
+    {
+      "type": "bitmap",
+      "file": "arc:font/headings.png",
+      "height": 12,
+      "ascent": 10,
+      "chars": [
+        "АБВГДЕЁЖЗИЙКЛМНО",
+        "ПРСТУФХЦЧШЩЪЫЬЭЮ",
+        "Яабвгдеёжзийклмн",
+        "опрстуфхцчшщъыьэ",
+        "юяABCDEFGHIJKLMN",
+        "OPQRSTUVWXYZabcd",
+        "efghijklmnopqrst",
+        "uvwxyz0123456789",
+        "!\"#$%&'()*+,-./:",
+        ";<=>?@[\\]^_`{|}~",
+        "«»·–—…№←↑→↓‹›°×•",
+        "‘’“”„↔↕↩➜±−≤≥≠▶◀"
+      ]
+    }
+  ]
+}

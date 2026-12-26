@@ -17,6 +17,10 @@ local function plane(name)
   ox,oy=0,0
 end
 local function finish(name)
+  if app.params["index-only"] and name~="atlas_table" and name~="atlas_index" then
+    sprite:close()
+    return
+  end
   flush()
   sprite:deleteLayer(sprite.layers[1])
   sprite:saveAs(root.."art/"..name..".aseprite")
@@ -185,13 +189,13 @@ local colors={
   rose={0x1c1524,0xc97a65,0x8e4243,0x73353c,0x542636,0x39212d,0xffbd80},
   amber={0x1d151c,0xffd26c,0xc67933,0x905032,0x663124,0x492420,0xffea9d}
 }
-local function button(w,theme)
+local function button(w,theme,plain)
   local t=colors[theme]
   r(0,0,w,18,t[1]);r(1,0,w-2,17,t[2]);r(1,1,w-2,15,t[3]);r(1,5,w-2,11,t[4]);r(1,13,w-2,3,t[5]);r(1,16,w-2,1,t[6])
   r(0,2,1,13,t[2]);r(w-1,2,1,13,t[6])
   for x=4,w-7,11 do r(x,1,math.min(4,w-x-1),1,t[2]);r(x+2,14,3,1,t[4]) end
   r(1,1,2,1,t[7]);r(w-4,1,2,1,t[7])
-  if w>100 then
+  if w>100 and not plain then
     for _,x in ipairs({4,w-5}) do bolt(x,9); r(x-1,3,2,1,t[4]);r(x,13,2,1,t[3]) end
     r(28,3,1,12,t[5]);r(29,3,1,12,t[2])
     r(w-28,3,1,12,t[5]);r(w-27,3,1,12,t[2])
@@ -337,3 +341,86 @@ oy=576
 r(0,23,31,9,0x7c4429);lettering("ИГРА",3,25,0x462126);lettering("ИГРА",3,24,0xffdc8e)
 oy=720;r(0,12,86,8,0x103044)
 finish("atlas_paper")
+
+-- Two equal native columns at 143 px each. Retain the previous sheets for
+-- servers that still use the old 250 + 36 layout during a rolling update.
+local function composite(name)
+  local source=app.open(root.."art/"..name..".aseprite")
+  local image=Image(source.spec)
+  image:drawSprite(source,1)
+  source:close()
+  return image
+end
+start(288,36)
+plane("Рассвет и шкала")
+canvas:drawImage(composite("atlas_bay"))
+plane("Колонки атласа")
+r(36,23,248,9,0x7c4429)
+for _,x in ipairs({143,194,251}) do
+  r(x,23,1,9,0x442329);r(x+1,23,1,9,0xaf6435)
+end
+for _,t in ipairs({{"РЫБА",40},{"МЕСТО",155},{"РЕКОРД",206},{"ЦЕЛЬ",258}}) do
+  lettering(t[1],t[2],25,0x462126);lettering(t[1],t[2],24,0xffdc8e)
+end
+finish("atlas_table")
+
+-- Each 248×18 font cell has an independent advance. The two halves of the
+-- catalogue finish on x=140, and journal strips span all 248 pixels.
+start(248,18*12)
+plane("Портреты и рекорды")
+local rows=composite("rows")
+for i=0,1 do
+  canvas:drawImage(Image(rows,Rectangle(0,i*18,140,18)),Point(0,i*18))
+  canvas:drawImage(Image(rows,Rectangle(247,i*18,1,18)),Point(140,i*18))
+end
+canvas:drawImage(Image(rows,Rectangle(140,0,108,18)),Point(0,36))
+oy=36
+r(0,1,1,16,0x244557)
+r(107,0,34,18,0x0d2032)
+plane("Наживка, помощь и главы")
+for i,t in ipairs({"aqua","blue","wood"}) do oy=(i+4)*18;button(141,t) end
+plane("Перелистывание")
+for i=0,1 do
+  oy=(3+i)*18;button(141,"wood",true)
+  local function at(x) return i==0 and x or 140-x end
+  -- Point outwards, with a bright upper bevel and a dark lip under the shaft.
+  for q=0,5 do
+    local x=at(10+q)
+    r(x,9-q,1,2*q+1,0x442128)
+    r(x,8-q,1,2*q+1,gold);p(x,8-q,cream)
+  end
+  for x=16,26 do
+    r(at(x),7,1,5,0x462126);r(at(x),7,1,4,0xc77936)
+    r(at(x),7,1,3,gold);p(at(x),7,cream)
+  end
+  r(at(33),3,1,12,0x55292a);r(at(34),3,1,12,0xbf7840)
+  bolt(at(132),9)
+end
+-- The first/last strips add the book cover. All others advance by exactly
+-- one native line (9 px), keeping the rule in the same glyph row as its caption.
+plane("Переплёт")
+for i=0,3 do
+  oy=(8+i)*18
+  -- Font baseline 7 + body padding 4 - ascent 13. Retain the top edge inside the scissor.
+  local top=i==0 and 2 or 5
+  local bottom=i==3 and 17 or 13
+  r(0,top,248,bottom-top+1,ink);r(1,top,246,bottom-top+1,0x7d422a)
+  r(3,top,242,bottom-top+1,0x142d40)
+  for _,x in ipairs({1,245}) do r(x,7,1,2,0xc17c3c);r(x,12,1,2,0xc17c3c) end
+  if i==0 or i==3 then
+    local edge=i==0 and top or bottom
+    local dir=i==0 and 1 or -1
+    r(0,edge,248,1,ink);r(1,edge+dir,246,1,0xa15c36)
+    r(2,edge+2*dir,244,1,0x57312b)
+    r(3,edge+3*dir,242,1,i==0 and 0x22526a or 0x0b1b2b)
+    for _,x in ipairs({3,244})do bolt(x,edge+3*dir)end
+  end
+end
+plane("Рубрики")
+for _,i in ipairs({8,10}) do
+  oy=i*18
+  r(4,5,240,9,0x1d4a56)
+  for _,x in ipairs({16,231}) do star(x,9,0xd3984b) end
+  r(23,9,35,1,0x347179);r(189,9,35,1,0x347179)
+end
+finish("atlas_index")

@@ -4,7 +4,7 @@ plugins {
 }
 
 group = "ru.ruscrafting"
-version = "0.1.1"
+version = "0.1.2"
 description = "Illustrated fishing atlas and angling games for RusCrafting"
 
 repositories {
@@ -26,13 +26,13 @@ kotlin.target.compilations.getByName("integrationTest")
 
 dependencies {
     implementation(kotlin("stdlib"))
-    implementation("ru.ruscrafting.arc:arc-core:2.7.105")
-    implementation("ru.ruscrafting.arc:arc-core-logging:2.7.105")
-    implementation("ru.ruscrafting.arc:arc-core-paper:2.7.105")
-    implementation("ru.ruscrafting.arc:arc-core-menu:2.7.105")
-    implementation("ru.ruscrafting.arc:arc-core-paper-menu:2.7.105")
-    implementation("ru.ruscrafting.arc:arc-core-redis:2.7.105")
-    compileOnly("ru.ruscrafting.arc:arc-core-paper-api:2.7.105")
+    implementation("ru.ruscrafting.arc:arc-core:2.7.109")
+    implementation("ru.ruscrafting.arc:arc-core-logging:2.7.109")
+    implementation("ru.ruscrafting.arc:arc-core-paper:2.7.109")
+    implementation("ru.ruscrafting.arc:arc-core-menu:2.7.109")
+    implementation("ru.ruscrafting.arc:arc-core-paper-menu:2.7.109")
+    implementation("ru.ruscrafting.arc:arc-core-redis:2.7.109")
+    compileOnly("ru.ruscrafting.arc:arc-core-paper-api:2.7.109")
     compileOnly("io.papermc.paper:paper-api:26.3.build.273-stable")
     compileOnly("net.momirealms:custom-fishing:2.3.24") { isTransitive = false }
     compileOnly("com.google.code.gson:gson:2.11.0")
@@ -40,14 +40,14 @@ dependencies {
     testImplementation("net.momirealms:custom-fishing:2.3.24") { isTransitive = false }
     testImplementation("io.kotest:kotest-runner-junit5:6.0.7")
     testImplementation("io.kotest:kotest-assertions-core:6.0.7")
-    testImplementation("ru.ruscrafting.arc:arc-core-paper-testing:2.7.105")
-    testImplementation("ru.ruscrafting.arc:arc-core-paper-api:2.7.105")
+    testImplementation("ru.ruscrafting.arc:arc-core-paper-testing:2.7.109")
+    testImplementation("ru.ruscrafting.arc:arc-core-paper-api:2.7.109")
     testImplementation(platform("org.junit:junit-bom:6.0.3"))
     testImplementation("org.junit.jupiter:junit-jupiter-api")
     testRuntimeOnly("org.junit.jupiter:junit-jupiter-engine")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
 
-    "integrationTestImplementation"("ru.ruscrafting.arc:arc-core-integration-testing:2.7.105")
+    "integrationTestImplementation"("ru.ruscrafting.arc:arc-core-integration-testing:2.7.109")
     configurations[integrationTestSourceSet.implementationConfigurationName].extendsFrom(configurations.testImplementation.get())
     configurations[integrationTestSourceSet.runtimeOnlyConfigurationName].extendsFrom(configurations.testRuntimeOnly.get())
 }

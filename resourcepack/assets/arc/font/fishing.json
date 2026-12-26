@@ -36,7 +36,7 @@
       "type": "bitmap",
       "file": "arc:font/fishing/atlas_sign.png",
       "height": 29,
-      "ascent": 19,
+      "ascent": 17,
       "chars": [
         "\ue150"
       ]
@@ -94,7 +94,7 @@
       "type": "bitmap",
       "file": "arc:font/fishing/atlas_meter.png",
       "height": 4,
-      "ascent": -2,
+      "ascent": -3,
       "chars": [
         "\ue180"
       ]
@@ -120,7 +120,7 @@
       "type": "bitmap",
       "file": "arc:font/fishing/atlas_paper.png",
       "height": 144,
-      "ascent": 12,
+      "ascent": 11,
       "chars": [
         "\ue190",
         "\ue191",
@@ -134,7 +134,7 @@
       "type": "bitmap",
       "file": "arc:font/fishing/atlas_card.png",
       "height": 98,
-      "ascent": 12,
+      "ascent": 11,
       "chars": [
         "\ue196"
       ]
@@ -159,6 +159,35 @@
       "chars": [
         "\ue1c0",
         "\ue1c1"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "arc:font/fishing/atlas_index.png",
+      "height": 18,
+      "ascent": 13,
+      "chars": [
+        "\ue1d0",
+        "\ue1d1",
+        "\ue1d2",
+        "\ue1d3",
+        "\ue1d4",
+        "\ue1d5",
+        "\ue1d6",
+        "\ue1d7",
+        "\ue1d8",
+        "\ue1d9",
+        "\ue1da",
+        "\ue1db"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "arc:font/fishing/atlas_table.png",
+      "height": 36,
+      "ascent": 11,
+      "chars": [
+        "\ue1e0\ue1e1"
       ]
     }
   ]

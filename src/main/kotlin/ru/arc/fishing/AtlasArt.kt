@@ -7,18 +7,22 @@ import net.kyori.adventure.text.format.NamedTextColor.WHITE
 import net.kyori.adventure.text.format.ShadowColor
 import net.kyori.adventure.text.format.TextColor
 import ru.arc.paper.menu.DialogDecoration
+import ru.arc.paper.menu.DialogHeading
 import ru.arc.paper.menu.DialogTextLayout
 import ru.arc.paper.menu.PaperDialogBody
 
 /** Logical pixels in arc:fishing. Bitmap advances include Minecraft's one-pixel gap. */
 internal object AtlasArt {
     const val ROW = 250
-    const val TAB = 36
+    const val HALF = 143
     const val EXIT = 92
     const val PIN = 0xE160
     const val MARKED = 0xE161
-    const val PREVIOUS = 0xE162
-    const val NEXT = 0xE163
+    const val PREVIOUS = 0xE1D3
+    const val NEXT = 0xE1D4
+    const val SHORT_GREEN = 0xE1D5
+    const val SHORT_BLUE = 0xE1D6
+    const val SHORT_WOOD = 0xE1D7
     const val GREEN = 0xE164
     const val BOOK = 0xE165
     const val GOLD = 0xE166
@@ -30,9 +34,10 @@ internal object AtlasArt {
     const val BLUE = 0xE16E
     const val BAIT = 0xE170
     const val FLAG = 0xE175
+    const val BOOK_ICON = 0xE176
     const val FLOAT = 0xE177
 
-    private const val WIDTH = ROW + 2 + TAB
+    private const val WIDTH = HALF * 2 + 2
     private val font = Key.key("arc:fishing")
     private val art = DialogDecoration.library()
     private val cream = TextColor.color(0xFFE6A5)
@@ -52,15 +57,21 @@ internal object AtlasArt {
     private fun frame(width: Int, draw: DialogDecoration.Row.() -> Unit) =
         art.buttonLabel(width, draw).color(WHITE)
 
+    // The client measures height by wrapping again at the actual line width. Keep the
+    // bitmap's final 1px advance even when a later negative spacer moves back over it.
+    private fun bodyLine(canvas: Int = 248, draw: DialogDecoration.Row.() -> Unit) =
+        frame(canvas + 1 + 4, draw)
+
     fun title(value: String) = frame(258) {
         at(0, glyph(0xE150), 255)
-        center(127, Component.text(value, cream))
+        center(127, DialogHeading.H3.apply(Component.text(value, cream)))
     }
 
-    fun header(view: AtlasView, opened: Int): PaperDialogBody {
-        val top = frame(WIDTH + 4) {
-            at(0, glyph(0xE151), 145)
-            at(144, glyph(0xE152), 145)
+    fun header(view: AtlasView, opened: Int, trophy: Boolean): PaperDialogBody {
+        val target = view.target?.takeIf { view.enabled && view.supported }
+        val top = bodyLine(WIDTH) {
+            at(0, glyph(0xE1E0), 145)
+            at(144, glyph(0xE1E1), 145)
             if (view.ready) {
                 write(9, Component.text("Открыто", cream))
                 write(56, Component.text("$opened / ${Species.entries.size}", mint))
@@ -71,23 +82,56 @@ internal object AtlasArt {
                 write(9, Component.text("Статистика", cream))
             }
             if (!view.supported) at(254, glyph(0xE194), 32)
-            at(191, glyph(0xE181 + if (view.enabled && view.supported) view.bait.ordinal else 7), 19)
-            write(213, Component.text(if (view.supported && view.enabled) "Наживка" else "Режим", cream))
+            if (target != null) {
+                center(234, Component.text("Цель", cream))
+            } else {
+                val fishing = view.enabled && view.supported
+                at(191, glyph(0xE181 + if (fishing) view.bait.ordinal else 7), 19)
+                write(213, Component.text(if (fishing) "На крючке" else "Режим", cream))
+            }
         }
         val status = when {
             !view.supported -> "Просмотр"
             !view.enabled -> "Обычная"
+            target != null -> view.name(target)
+            view.bait == Bait.NONE -> "Пусто"
             else -> view.bait.title
         }
-        val bottom = frame(WIDTH + 4) {
+        val bottom = bodyLine(WIDTH) {
             if (!view.ready) write(9, Component.text("недоступна", cream))
-            write(213, Component.text(status, mint))
+            if (target == null) write(213, Component.text(status, mint))
+            else center(234, Component.text(status, mint))
         }
-        return PaperDialogBody(Component.join(JoinConfiguration.newlines(), top, bottom), WIDTH + 12)
+        val rows = buildList {
+            if (trophy) addAll(trophyScene(Species.SKOREN.id in view.journal))
+            add(top)
+            add(bottom)
+        }
+        return PaperDialogBody(Component.join(JoinConfiguration.newlines(), rows), WIDTH + 12)
     }
 
-    fun fish(fish: Species, known: Boolean, name: Component, place: Component, best: Component) = frame(ROW) {
-        at(-1, glyph(if (known) 0xE120 else 0xE121), 249)
+    // Seven lines (63 px) replace three missing grid rows (66 px). The opaque lake
+    // header starts just below the portrait and covers the card's original legend.
+    private fun trophyScene(known: Boolean) = List(7) { index ->
+        bodyLine(WIDTH) {
+            when (index) {
+                0 -> {
+                    at(20, glyph(0xE196), 249)
+                    at(108, glyph(if (known) 0xE1C0 else 0xE1C1), 73)
+                }
+                1 -> center(72, Component.text("Трофей", cream))
+                2 -> center(72, Component.text("до ${Species.SKOREN.maxCm} см", mint))
+                4 -> {
+                    at(187, glyph(0xE181 + Species.SKOREN.bait.ordinal), 19)
+                    center(230, Component.text("Только", WHITE))
+                }
+                5 -> center(230, Component.text("на тесто", cream))
+            }
+        }
+    }
+
+    fun fish(fish: Species, known: Boolean, name: Component) = frame(HALF) {
+        at(-1, glyph(if (known) 0xE1D0 else 0xE1D1), HALF - 1)
         val sprite = when {
             fish == Species.SKOREN -> if (known) 0xE140 else 0xE141
             known -> 0xE100 + fish.ordinal
@@ -95,9 +139,14 @@ internal object AtlasArt {
         }
         at(5, glyph(sprite), 25)
         write(37, name)
-        write(128, place)
-        write(232 - requireNotNull(DialogTextLayout.naturalWidth(best)), best)
-        write(238, Component.text("›", mint))
+        write(129, Component.text("›", mint))
+    }
+
+    fun facts(place: Component, best: Component, mark: Int) = frame(HALF) {
+        at(-1, glyph(0xE1D2), HALF - 1)
+        center(23, place)
+        center(76, best)
+        at(106, glyph(mark), 35)
     }
 
     fun control(background: Int, label: Component, icon: Int? = null, width: Int = ROW) = frame(width) {
@@ -106,9 +155,9 @@ internal object AtlasArt {
         center(if (width == EXIT) 49 else (width - 4) / 2, label)
     }
 
-    fun tab(background: Int, page: Int? = null) = frame(TAB) {
-        at(-1, glyph(background), TAB - 1)
-        if (page != null) write(if (background == PREVIOUS) 20 else 6, Component.text(page.toString(), cream))
+    fun turn(previous: Boolean, page: Int) = frame(HALF) {
+        at(-1, glyph(if (previous) PREVIOUS else NEXT), HALF - 1)
+        center(if (previous) 76 else 63, Component.text("Страница $page", cream))
     }
 
     /** Ten native text rows reserve a 248×98 canvas. Only the record and the bottom legend carry text. */
@@ -124,7 +173,7 @@ internal object AtlasArt {
             write(left + 22, value)
         }
         val rows = List(10) { index ->
-            frame(252) {
+            bodyLine {
                 when (index) {
                     0 -> {
                         at(0, glyph(0xE196), 249)
@@ -142,15 +191,34 @@ internal object AtlasArt {
         return PaperDialogBody(Component.join(JoinConfiguration.newlines(), rows), 260)
     }
 
+    /** The heading and its brass rule share a baseline even if a client wraps an earlier line. */
+    fun guide(sections: List<GuideSection>): PaperDialogBody {
+        val rows = buildList {
+            sections.forEachIndexed { index, section ->
+                if (index > 0) add(guideLine(0xE1D9, Component.empty()))
+                add(guideLine(if (index == 0) 0xE1D8 else 0xE1DA, section.heading))
+                for ((i, line) in section.lines.withIndex()) {
+                    val last = index == sections.lastIndex && i == section.lines.lastIndex
+                    add(guideLine(if (last) 0xE1DB else 0xE1D9, line))
+                }
+            }
+        }
+        return PaperDialogBody(Component.join(JoinConfiguration.newlines(), rows), 276)
+    }
+
+    private fun guideLine(background: Int, label: Component) = bodyLine {
+        at(0, glyph(background), 249)
+        center(124, label)
+    }
+
     fun paper(lines: List<Component>): PaperDialogBody {
         val background = when (lines.size) {
             2 -> 0xE190
             4 -> 0xE191
-            15 -> 0xE193
             else -> error("No illustrated page for ${lines.size} lines")
         }
         val rows = lines.mapIndexed { index, label ->
-            frame(252) {
+            bodyLine {
                 if (index == 0) at(0, glyph(background), 249)
                 center(124, label)
             }

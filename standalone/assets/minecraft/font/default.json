@@ -1,0 +1,22 @@
+{
+  "providers": [
+    {
+      "type": "bitmap",
+      "file": "arc:glyphs/control_lmb.png",
+      "height": 9,
+      "ascent": 8,
+      "chars": [
+        "\ue53b"
+      ]
+    },
+    {
+      "type": "bitmap",
+      "file": "arc:glyphs/control_rmb.png",
+      "height": 9,
+      "ascent": 8,
+      "chars": [
+        "\ue53c"
+      ]
+    }
+  ]
+}

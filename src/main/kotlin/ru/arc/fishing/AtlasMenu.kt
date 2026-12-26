@@ -3,7 +3,9 @@ package ru.arc.fishing
 import net.kyori.adventure.text.Component
 import net.kyori.adventure.text.JoinConfiguration
 import net.kyori.adventure.text.format.NamedTextColor.WHITE
+import net.kyori.adventure.text.format.Style
 import net.kyori.adventure.text.format.TextColor
+import net.kyori.adventure.text.format.TextDecoration
 import org.bukkit.entity.Player
 import ru.arc.paper.menu.PaperDialogActionId
 import ru.arc.paper.menu.PaperDialogBody
@@ -27,6 +29,8 @@ internal data class AtlasView(
         if (fish.id in journal) fish.title else "Вид ${(fish.ordinal + 1).toString().padStart(2, '0')}"
 }
 
+internal data class GuideSection(val heading: Component, val lines: List<Component>)
+
 internal class AtlasMenu(
     private val runtime: PaperDialogRuntime,
     private val snapshot: (Player) -> AtlasView,
@@ -43,7 +47,7 @@ internal class AtlasMenu(
         val view = snapshot(player)
         val screen = build(view)
         val close = player.getMetadata("arc-menu-escape").any { it.asString() == "close" }
-        val back = screen.id != "fishing.atlas" && !close
+        val back = runtime.willReturnAfterShow(player, screen, close)
         val exit = text(if (back) "Назад" else "Закрыть", WHITE)
         val framed = if (!view.packed) screen else screen.copy(exitButton = button(
             "exit", AtlasArt.control(if (back) AtlasArt.BACK else AtlasArt.CLOSE, exit, width = AtlasArt.EXIT),
@@ -56,8 +60,10 @@ internal class AtlasMenu(
         val last = Species.entries.lastIndex / PAGE_SIZE
         val page = requestedPage.coerceIn(0, last)
         val opened = Species.entries.count { it.id in view.journal }
-        val title = "Атлас рыбака   ${page + 1} / ${last + 1}"
-        val intro = if (view.packed) AtlasArt.header(view, opened) else body(buildList {
+        val title = "Атлас рыбака  ${page + 1} / ${last + 1}"
+        val species = Species.entries.drop(page * PAGE_SIZE).take(PAGE_SIZE)
+        val trophy = species.singleOrNull() == Species.SKOREN
+        val intro = if (view.packed) AtlasArt.header(view, opened, trophy) else body(buildList {
             val count = if (view.ready) text("Открыто ").append(text("$opened из ${Species.entries.size}", GOLD))
                 else text("Записи пока недоступны", GOLD)
             add(when {
@@ -67,60 +73,72 @@ internal class AtlasMenu(
                     .append(text(view.bait.title, MINT))
             })
             view.target?.let { add(text("Цель — ").append(text(view.name(it), GREEN)).append(text("  ·  ${it.spot.title}"))) }
+            if (trophy) {
+                val fish = Species.SKOREN
+                add(Component.empty())
+                add(text("Трофей до ${fish.maxCm} см", GOLD))
+                add(TROPHY_CLUE)
+                add(Component.empty())
+                add(text(fish.kind.label(), CYAN))
+                add(text(fish.kind.firstStep(view.packed)))
+                add(text(fish.kind.secondStep()))
+            }
         })
         fun turn(previous: Boolean): PaperDialogButton {
             val to = (page + if (previous) -1 else 1).mod(last + 1)
             val action = if (previous) "previous" else "next"
-            val hint = text(if (previous) "Предыдущая страница" else "Следующая страница")
-            val label = if (view.packed) AtlasArt.tab(if (previous) AtlasArt.PREVIOUS else AtlasArt.NEXT, to + 1)
-                else text(if (previous) "‹ ${to + 1}" else "${to + 1} ›", CYAN)
-            return button(action, label, hint, AtlasArt.TAB) { player -> show(player) { catalogue(it, to) } }
+            val hint = text(when {
+                previous && page == 0 -> "На последнюю страницу"
+                !previous && page == last -> "На первую страницу"
+                previous -> "Предыдущая страница"
+                else -> "Следующая страница"
+            })
+            val label = if (view.packed) AtlasArt.turn(previous, to + 1)
+                else text(if (previous) "‹ Страница ${to + 1}" else "Страница ${to + 1} ›", BLUE)
+            return button(action, label, hint, HALF) { player -> show(player) { catalogue(it, to) } }
         }
         val buttons = buildList {
-            for (fish in Species.entries.drop(page * PAGE_SIZE).take(PAGE_SIZE)) {
+            for (fish in species) {
                 val entry = view.journal[fish.id]
                 val name = text(view.name(fish), if (entry == null) BODY else TextColor.color(fish.color))
                 val place = text(fish.spot.title)
                 val best = text(entry?.let { formatLength(it.bestMm) } ?: if (view.ready) "—" else "…",
                     if (entry == null) BODY else GOLD)
-                val label = if (view.packed) AtlasArt.fish(fish, entry != null, name, place, best)
-                    else name.append(text("  ·  ")).append(place).append(text("  ·  ")).append(best).append(text(" ›", WHITE))
+                val label = if (view.packed) AtlasArt.fish(fish, entry != null, name) else name.append(text(" ›", WHITE))
+                fun facts(icon: Int, action: Component) = if (view.packed) AtlasArt.facts(place, best, icon)
+                    else place.append(text(" · ")).append(best).append(text(" · ")).append(action)
                 val hint = when {
                     entry == null -> text(fish.clue)
                     fish == Species.SKOREN -> text("Рыба-свинья  ·  Поймано ${entry.count}")
                     else -> text("Поймано ${entry.count}  ·  Рекорд ").append(best)
                 }
-                add(button("fish_${fish.ordinal}", label, hint) { player -> show(player) { detail(it, fish) } })
+                add(button("fish_${fish.ordinal}", label, hint, HALF) { player -> show(player) { detail(it, fish) } })
                 if (view.supported) {
                     val selected = view.target == fish
-                    val pin = if (view.packed) AtlasArt.tab(if (selected) AtlasArt.MARKED else AtlasArt.PIN)
-                        else text(if (selected) "Снять" else "Цель", if (selected) GOLD else CYAN)
+                    val pin = if (selected) facts(AtlasArt.MARKED, text("Снять", GOLD))
+                        else facts(AtlasArt.PIN, text("Цель", CYAN))
                     val tip = text(if (selected) "Снять цель" else "Выбрать целью — ${view.name(fish)}", WHITE)
                         .append(Component.newline()).append(text("Цель не меняет шанс поимки."))
-                    add(button("pin_${fish.ordinal}", pin, tip, AtlasArt.TAB) { player ->
+                    add(button("pin_${fish.ordinal}", pin, tip, HALF) { player ->
                         changeTarget(player, view, fish)
                         show(player) { catalogue(it, page) }
                     })
                 } else {
-                    val game = if (view.packed) AtlasArt.tab(AtlasArt.GAME + fish.kind.ordinal) else text("Игра", CYAN)
+                    val game = facts(AtlasArt.GAME + fish.kind.ordinal, text("Игра ›", CYAN))
                     add(button("game_${fish.ordinal}", game, text(fish.kind.label(), GOLD)
-                        .append(Component.newline()).append(text(fish.kind.firstStep(view.packed))), AtlasArt.TAB) { show(it, ::guide) })
+                        .append(Component.newline()).append(text(fish.kind.firstStep(view.packed))), HALF) { show(it, ::games) })
                 }
             }
-            if (!view.ready) {
-                val refresh = text("Обновить записи", WHITE)
-                add(button("refresh", if (view.packed) AtlasArt.control(AtlasArt.WOOD, refresh, AtlasArt.FLOAT) else refresh) { player ->
-                    show(player) { catalogue(it, page) }
-                })
-            } else if (view.supported) add(gearButton(view))
-            else {
-                val where = text("Где ловить", WHITE)
-                add(button("mode_info", if (view.packed) AtlasArt.control(AtlasArt.WOOD, where, AtlasArt.FLOAT) else where) {
+            when {
+                !view.ready -> add(shortButton(view, "refresh", "Обновить", AtlasArt.SHORT_WOOD, AtlasArt.FLOAT,
+                    text("Обновить записи")) { player -> show(player) { catalogue(it, page) } })
+                view.supported -> add(gearButton(view, compact = true))
+                else -> add(shortButton(view, "mode_info", "Где ловить", AtlasArt.SHORT_WOOD, AtlasArt.FLOAT) {
                     show(it, ::gear)
                 })
             }
+            add(shortButton(view, "learn", "Как ловить", AtlasArt.SHORT_BLUE, AtlasArt.BOOK_ICON) { show(it, ::guide) })
             add(turn(true))
-            add(learnButton(view))
             add(turn(false))
         }
         return PaperDialogScreen(
@@ -145,7 +163,7 @@ internal class AtlasMenu(
 
     private fun conditions(fish: Species): List<Component> {
         if (fish == Species.SKOREN) return listOf(
-            text("Только тесто у тростника или кувшинки.", MINT),
+            TROPHY_CLUE,
             text("Трофей. Матео его не принимает.", GOLD),
         )
         val where = when (fish.spot) {
@@ -202,12 +220,25 @@ internal class AtlasMenu(
         )
     }
 
-    private fun gearButton(view: AtlasView): PaperDialogButton {
+    private fun shortButton(
+        view: AtlasView, id: String, name: String, background: Int, icon: Int,
+        hint: Component = Component.empty(), click: (Player) -> Unit,
+    ): PaperDialogButton {
+        val label = if (view.packed) AtlasArt.control(background, text(name, WHITE), icon, HALF) else text("$name ›", WHITE)
+        return button(id, label, hint, HALF, click)
+    }
+
+    private fun gearButton(view: AtlasView, compact: Boolean = false): PaperDialogButton {
         val name = when {
             view.busy -> "Текущая наживка"
             !view.canToggle -> "Выбрать наживку"
             !view.enabled -> "Включить ловлю по атласу"
             else -> "Наживка и способ ловли"
+        }
+        if (compact) {
+            val caption = if (view.enabled || view.busy) "Наживка" else "Включить игры"
+            val hint = if (view.enabled) text(name).append(Component.newline()).append(text(view.bait.title, MINT)) else text(name)
+            return shortButton(view, "gear", caption, AtlasArt.SHORT_GREEN, AtlasArt.BAIT + view.bait.ordinal, hint) { show(it, ::gear) }
         }
         val label = if (view.packed) AtlasArt.control(AtlasArt.GREEN, text(name, WHITE), AtlasArt.BAIT + view.bait.ordinal)
             else text("$name ›", WHITE)
@@ -258,32 +289,83 @@ internal class AtlasMenu(
         }
         val title = when {
             !view.supported -> "Где ловить"
-            view.canToggle -> "Наживка и способ ловли"
+            view.canToggle -> "Наживка и режим"
             else -> "Наживка"
         }
         return page(view, "fishing.gear", title, lines, buttons)
     }
 
-    internal fun guide(view: AtlasView): PaperDialogScreen {
-        fun key(right: Boolean): Component {
-            val icon = if (!view.packed) Component.empty() else text(if (right) "🂡 " else "🂠 ", WHITE)
-            return icon.append(text(if (right) "ПКМ" else "ЛКМ", GOLD))
+    internal fun guide(view: AtlasView) = guidePage(
+        view, "fishing.guide", "Как ловить",
+        listOf(
+            section("Удочка",
+                text("Возьмите обычную удочку в основную руку."),
+                text("Оставьте ячейку для улова.")),
+            section("Заброс",
+                mouse(view, right = true).append(text(" Забросьте удочку в воду.")),
+                text("При сигнале ").append(text("«Клюёт!»", GOLD)).append(text(" нажмите ещё раз."))),
+            section("Вываживание",
+                text("На экране появится одна из трёх игр."),
+                text("Следите за подсказками на шкале."),
+                text("Чтобы отменить ловлю, смените слот.", MINT)),
+        ),
+        listOf(
+            shortButton(view, "places", "Где ловить", AtlasArt.SHORT_GREEN, AtlasArt.FLOAT,
+                text("Места и наживка")) { show(it, ::places) },
+            shortButton(view, "games", "Три игры", AtlasArt.SHORT_BLUE, AtlasArt.BOOK_ICON) { show(it, ::games) },
+        ),
+    )
+
+    internal fun places(view: AtlasView) = guidePage(
+        view, "fishing.places", "Места и наживка",
+        listOf(
+            section("Где ловить",
+                text("На спавне игры уже включены."),
+                text("На Выживании введите ").append(text("/fish on", GOLD)).append(text("."))),
+            section("Наживка",
+                text("Это бесплатная приманка для рыбы."),
+                text("Выберите её до заброса."),
+                text("На любимую наживку рыба клюёт чаще.")),
+            section("Как выбрать место",
+                text("Ищите место из карточки рыбы."),
+                text("Для глубины нужно от 6 блоков воды."),
+                text("В пруду попробуйте ").append(text("тесто", GOLD)).append(text(".")),
+                text("У тростника насадите ").append(text("червя", GOLD)).append(text(".")),
+                text("Выберите цель для подсказок у воды.", MINT)),
+        ),
+        if (view.supported) listOf(gearButton(view)) else emptyList(),
+    )
+
+    internal fun games(view: AtlasView): PaperDialogScreen {
+        val controls = text("Нажимайте ").append(mouse(view, right = false)).append(text(" или ")).append(mouse(view, right = true))
+        val sections = listOf(section("Управление", controls)) + ReelKind.entries.map { kind ->
+            section(kind.label(), text(kind.firstStep(view.packed)), text(kind.secondStep(), MINT))
         }
-        val lines = buildList {
-            add(Component.empty())
-            add(text("Забросьте удочку. ").append(text("Клюёт? ", GOLD)).append(key(true)))
-            add(text("В игре нажимайте ").append(key(false)).append(text(" или ")).append(key(true)))
-            add(Component.empty())
-            for (kind in ReelKind.entries) {
-                add(text(kind.label(), CYAN))
-                add(text(kind.firstStep(view.packed)))
-                add(Component.empty())
+        return guidePage(view, "fishing.games", "Три игры", sections, emptyList())
+    }
+
+    private fun mouse(view: AtlasView, right: Boolean): Component {
+        if (!view.packed) return text(if (right) "ПКМ" else "ЛКМ", GOLD)
+        return Component.text(if (right) '\uE53C' else '\uE53B', WHITE)
+            .font(Style.DEFAULT_FONT).decoration(TextDecoration.BOLD, false).decoration(TextDecoration.ITALIC, false)
+    }
+
+    private fun section(name: String, vararg lines: Component) = GuideSection(text(name, CYAN), lines.toList())
+
+    private fun guidePage(
+        view: AtlasView, id: String, title: String, sections: List<GuideSection>, buttons: List<PaperDialogButton>,
+    ): PaperDialogScreen {
+        val content = if (view.packed) AtlasArt.guide(sections) else body(buildList {
+            sections.forEachIndexed { index, section ->
+                if (index > 0) add(Component.empty())
+                add(section.heading)
+                addAll(section.lines)
             }
-            add(text("Отмена — смените слот", CYAN))
-            add(Component.empty())
-        }
-        return page(view, "fishing.guide", "Как ловить", lines,
-            if (view.supported) listOf(gearButton(view)) else emptyList())
+        })
+        return PaperDialogScreen(
+            title = if (view.packed) AtlasArt.title(title) else text(title, CYAN), externalTitle = text(title, CYAN),
+            body = listOf(content), buttons = buttons, id = id, columns = if (buttons.size == 2) 2 else 1,
+        )
     }
 
     private fun page(
@@ -315,11 +397,14 @@ internal class AtlasMenu(
     private companion object {
         const val PAGE_SIZE = 4
         const val WIDTH = AtlasArt.ROW
+        const val HALF = AtlasArt.HALF
+        val BLUE = TextColor.color(0x92BED8)
         val BODY = TextColor.color(0xE8DFD2)
         val CYAN = TextColor.color(0x86DCF1)
         val GREEN = TextColor.color(0x9BD48D)
         val GOLD = TextColor.color(0xF4D87A)
         val MINT = TextColor.color(0x85DFC4)
+        val TROPHY_CLUE = text("Только тесто у тростника или кувшинки.", MINT)
 
         fun text(value: String, color: TextColor = BODY) = Component.text(value, color)
 

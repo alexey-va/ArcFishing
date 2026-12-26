@@ -45,6 +45,44 @@ class FishingPackTest {
     }
 
     @Test
+    fun `atlas inlays match the caption advances and guide lines join every nine pixels`() {
+        val sheets = json("font/fishing.json")["providers"].asJsonArray.map { it.asJsonObject }
+            .associateBy { it["file"].asString.substringAfterLast('/') }
+        assertEquals(17, sheets.getValue("atlas_sign.png")["ascent"].asInt)
+        // The text origin is 4px below the viewport edge, with the baseline another 7px down.
+        for (sheet in listOf("atlas_table.png", "atlas_card.png", "atlas_paper.png")) {
+            assertEquals(4 + 7, sheets.getValue(sheet)["ascent"].asInt, sheet)
+        }
+        assertEquals(14, 4 + 7 - sheets.getValue("atlas_meter.png")["ascent"].asInt)
+        val table = sheets.getValue("atlas_table.png")
+        assertEquals("\uE1E0\uE1E1", table["chars"].asJsonArray.single().asString)
+        val header = ImageIO.read(root.resolve("textures/font/fishing/atlas_table.png"))
+        assertEquals(2 * AtlasArt.HALF + 2, header.width)
+        assertEquals(36, header.height)
+        val index = sheets.getValue("atlas_index.png")
+        assertEquals(18, index["height"].asInt)
+        assertEquals(13, index["ascent"].asInt)
+        val points = index["chars"].asJsonArray.map { it.asString.single().code }
+        assertEquals((0xE1D0..0xE1DB).toList(), points)
+        val cells = ImageIO.read(root.resolve("textures/font/fishing/atlas_index.png"))
+        assertEquals(points.size * 18, cells.height)
+        for ((i, point) in points.withIndex()) {
+            val cell = cells.getSubimage(0, i * 18, cells.width, 18)
+            fun visible(x: Int, y: Int) = cell.getRGB(x, y) ushr 24 != 0
+            val right = (0 until cell.width).last { x -> (0 until 18).any { visible(x, it) } }
+            val hint = "U+${point.toString(16)}"
+            assertEquals(if (point < 0xE1D8) AtlasArt.HALF - 1 else 249, right + 2, hint)
+            if (point >= 0xE1D8) {
+                val ink = (0 until 18).filter { visible(0, it) }
+                val first = if (point == 0xE1D8) 2 else 5
+                val last = if (point == 0xE1DB) 17 else 13
+                assertEquals((first..last).toList(), ink, hint)
+                if (point == 0xE1D8) assertEquals(0, 4 + 7 - index["ascent"].asInt + ink.first())
+            }
+        }
+    }
+
+    @Test
     fun `every hidden species has the same outline as its colour illustration`() {
         fun mask(image: BufferedImage, x: Int, y: Int) = List(24 * 18) { i ->
             image.getRGB(x + i % 24, y + i / 24) ushr 24
