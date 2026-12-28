@@ -1,6 +1,6 @@
 # Only exact names are eligible. No wildcard, environment-wide or event-world fallback.
-# The spawn fish market also requires the existing CustomFishing item provider.
-spawn-world: rc_origin_spawn
+# Leave spawn-world empty on Survival. Only catches from the named Spawn world can be sold.
+spawn-world: ''
 survival-worlds: [world]
 # Enable after installing the atlas, arc:h3, spacing and control icons. Clients without a pack use native text.
 illustrations: true

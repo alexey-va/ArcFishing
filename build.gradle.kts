@@ -4,12 +4,11 @@ plugins {
 }
 
 group = "ru.ruscrafting"
-version = "0.1.3"
+version = "0.1.4"
 description = "Illustrated fishing atlas and angling games for RusCrafting"
 
 repositories {
     mavenCentral()
-    maven("https://repo.momirealms.net/releases/") { content { includeModule("net.momirealms", "custom-fishing") } }
     maven("https://repo.rus-crafting.ru/grocermc/") { content { includeGroup("ru.ruscrafting.arc") } }
     maven("https://repo.papermc.io/repository/maven-public/")
 }
@@ -34,10 +33,8 @@ dependencies {
     implementation("ru.ruscrafting.arc:arc-core-redis:2.7.109")
     compileOnly("ru.ruscrafting.arc:arc-core-paper-api:2.7.109")
     compileOnly("io.papermc.paper:paper-api:26.3.build.273-stable")
-    compileOnly("net.momirealms:custom-fishing:2.3.24") { isTransitive = false }
     compileOnly("com.google.code.gson:gson:2.11.0")
     testImplementation("com.google.code.gson:gson:2.11.0")
-    testImplementation("net.momirealms:custom-fishing:2.3.24") { isTransitive = false }
     testImplementation("io.kotest:kotest-runner-junit5:6.0.7")
     testImplementation("io.kotest:kotest-assertions-core:6.0.7")
     testImplementation("ru.ruscrafting.arc:arc-core-paper-testing:2.7.109")

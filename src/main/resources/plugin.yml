@@ -5,7 +5,7 @@ api-version: '1.21.11'
 authors: [RusCrafting]
 description: Атлас рыболова, выбор наживки и вываживание
 depend: [ArcCore]
-softdepend: [ARC, CustomFishing]
+softdepend: [ARC]
 commands:
   arcfishing:
     description: Атлас рыболова и выбор наживки

@@ -72,28 +72,28 @@ internal class FishingSession(
         p.isOnline && !p.isDead && p.gameMode != GameMode.SPECTATOR && p.hasPermission(USE) &&
             settings.fishery(p) == source && anglers.enabled(p, source)
 
-    /** Called inside CustomFishing's optional sub-event. Leave all its other casts completely alone. */
-    fun claimSpawn(event: PlayerFishEvent): Boolean = claim(event, Fishery.SPAWN)
-
-    private fun claim(event: PlayerFishEvent, source: Fishery): Boolean {
+    private fun onCast(event: PlayerFishEvent) {
         val p = event.player
-        if (event.state != PlayerFishEvent.State.FISHING || event.hand != EquipmentSlot.HAND ||
-            p.inventory.itemInMainHand.type != Material.FISHING_ROD || !canPlay(p, source) || p.uniqueId in fights) return false
-        if (anglers.load(p.uniqueId) == null) {
-            p.sendActionBar(Messages["data"])
-            return false
+        val source = settings.fishery(p) ?: return
+        val failure = when {
+            event.hand != EquipmentSlot.HAND || p.inventory.itemInMainHand.type != Material.FISHING_ROD -> "main-hand"
+            !canPlay(p, source) || p.uniqueId in fights -> "no"
+            anglers.load(p.uniqueId) == null -> "data"
+            else -> null
+        }
+        if (failure != null) {
+            if (source == Fishery.SPAWN) event.isCancelled = true
+            if (source == Fishery.SPAWN || failure == "data") p.sendActionBar(Messages[failure])
+            return
         }
         casts[p.uniqueId] = Cast(event.hook, source, p.inventory.heldItemSlot, anglers.bait(p))
-        return true
     }
 
     @EventHandler(priority = EventPriority.MONITOR)
-    fun onCast(event: PlayerFishEvent) {
-        if (event.state != PlayerFishEvent.State.FISHING) return
+    fun onCancelledCast(event: PlayerFishEvent) {
+        if (event.state != PlayerFishEvent.State.FISHING || !event.isCancelled) return
         val id = event.player.uniqueId
-        if (event.isCancelled) {
-            if (casts[id]?.hook == event.hook) casts.remove(id)
-        } else if (settings.fishery(event.player) == Fishery.SURVIVAL) claim(event, Fishery.SURVIVAL)
+        if (casts[id]?.hook == event.hook) casts.remove(id)
     }
 
     // Paper fires the rod criterion before CAUGHT_FISH, even when that catch is later cancelled.
@@ -109,11 +109,21 @@ internal class FishingSession(
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     fun onFishing(event: PlayerFishEvent) {
+        if (event.state == PlayerFishEvent.State.FISHING) return onCast(event)
         val p = event.player
         val id = p.uniqueId
-        val cast = casts[id]?.takeIf { it.hook == event.hook } ?: return
+        val cast = casts[id]?.takeIf { it.hook == event.hook }
+        if (cast == null) {
+            // A bobber cast before activation or reload must not bypass the Spawn game.
+            if (event.state == PlayerFishEvent.State.CAUGHT_FISH && settings.fishery(p) == Fishery.SPAWN) {
+                event.isCancelled = true
+                event.expToDrop = 0
+                event.hook.remove()
+            }
+            return
+        }
         when (event.state) {
-            PlayerFishEvent.State.FISHING, PlayerFishEvent.State.LURED -> Unit
+            PlayerFishEvent.State.LURED -> Unit
             PlayerFishEvent.State.BITE -> {
                 cast.bitten = true
                 p.sendActionBar(Messages["bite"])
@@ -228,7 +238,7 @@ internal class FishingSession(
         }
         val fish = fight.fish
         val catch = try {
-            CatchItems.build(p, fish, fight.cast.source)
+            CatchItems.build(fish, fight.cast.source)
         } catch (e: Exception) {
             return itemFailure(p, fish, e)
         } catch (e: LinkageError) {

@@ -1,6 +1,5 @@
 package ru.arc.fishing
 
-import org.bukkit.event.Listener
 import org.bukkit.plugin.java.JavaPlugin
 import ru.arc.config.EmptyConfig
 import ru.arc.core.PaperArcRuntime
@@ -41,10 +40,7 @@ class ArcFishingPlugin : JavaPlugin() {
             setExecutor(commands)
             tabCompleter = commands
         }
-        fun listen(listener: Listener) = server.pluginManager.registerEvents(listener, this)
-        listen(fishing)
-        val spawn = server.pluginManager.isPluginEnabled("CustomFishing")
-        if (spawn) listen(SpawnFishing(fishing::claimSpawn))
+        server.pluginManager.registerEvents(fishing, this)
         life.registerHealth("fishing") {
             RuntimeHealthContribution(
                 state = if (profiles.connected) RuntimeHealthState.UP else RuntimeHealthState.DEGRADED,
@@ -55,7 +51,7 @@ class ArcFishingPlugin : JavaPlugin() {
         profiles.start()
         server.onlinePlayers.filter { it.hasPermission(USE) }.forEach { profiles.load(it.uniqueId) }
         life.tasks.runTimer(1L, 1L, fishing::tick)
-        life.ready("spawn_items" to spawn, "species" to Species.entries.size)
+        life.ready("spawn_items" to (settings.spawn != null), "species" to Species.entries.size)
     }
 
     private fun stop(): Map<String, CompletionStage<*>> {

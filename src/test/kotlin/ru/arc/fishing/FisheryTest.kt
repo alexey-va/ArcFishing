@@ -1,5 +1,6 @@
 package ru.arc.fishing
 
+import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer
 import org.bukkit.Material
 import org.bukkit.persistence.PersistentDataType
 import org.junit.jupiter.api.Assertions.*
@@ -14,19 +15,25 @@ class FisheryTest {
     fun `only exact fishing worlds on the right backend are eligible`(@TempDir dir: File) {
         val file = dir.resolve("config.yml")
         file.writeBytes(requireNotNull(javaClass.getResourceAsStream("/config.yml")).use { it.readBytes() })
-        val config = FishingSettings.read(file)
-        assertEquals(Fishery.SPAWN, config.fishery("rc_origin_spawn", true, true))
-        assertEquals(Fishery.SURVIVAL, config.fishery("world", false, false))
-        assertNull(config.fishery("world", true, true))
-        assertNull(config.fishery("world", true, false))
-        assertNull(config.fishery("rc_origin_spawn", false, false))
-        assertNull(config.fishery("rc_origin_spawn", true, false))
+        val defaults = FishingSettings.read(file)
+        assertEquals(Fishery.SURVIVAL, defaults.fishery("world"))
+        assertNull(defaults.fishery("rc_origin_spawn"))
+        file.writeText("spawn-world: rc_origin_spawn\nsurvival-worlds: []\nillustrations: true\n")
+        val hub = FishingSettings.read(file)
+        assertEquals(Fishery.SPAWN, hub.fishery("rc_origin_spawn"))
+        file.writeText("spawn-world: ''\nsurvival-worlds: [world, vanilla, world_iris_survival]\nillustrations: true\n")
+        val survival = FishingSettings.read(file)
+        assertNull(survival.fishery("rc_origin_spawn"))
+        for (world in listOf("world", "vanilla", "world_iris_survival")) {
+            assertEquals(Fishery.SURVIVAL, survival.fishery(world))
+            assertNull(hub.fishery(world))
+        }
         for (world in listOf("arcevents_fishing", "world_nether", "world_event", "rc_origin_spawn_2", "WORLD")) {
-            assertNull(config.fishery(world, true, true))
-            assertNull(config.fishery(world, false, false))
+            assertNull(hub.fishery(world))
+            assertNull(survival.fishery(world))
         }
         for (name in listOf("*", "ArcEvents_ocean", "rc_origin_spawn", "world*")) {
-            assertThrows(IllegalArgumentException::class.java) { config.copy(worlds = setOf(name)) }
+            assertThrows(IllegalArgumentException::class.java) { hub.copy(worlds = setOf(name)) }
         }
         file.writeText("spawn-world: hub\nsurvival-worlds: '*'\nillustrations: true\n")
         assertThrows(IllegalArgumentException::class.java) { FishingSettings.read(file) }
@@ -87,24 +94,55 @@ class FisheryTest {
     }
 
     @Test
-    fun `each non-trade trophy retains its exact cabinet tags and one item`() {
+    fun `Spawn keeps hundredths on the item and rounds to millimetres for the atlas`() {
+        val sample = object : Random() {
+            override fun nextBits(bitCount: Int): Int = error("Unexpected random draw")
+            override fun nextDouble(from: Double, until: Double): Double {
+                assertEquals(40.0, from)
+                assertEquals(180.0, until)
+                return 92.56
+            }
+            override fun nextInt(from: Int, until: Int): Int {
+                assertEquals(400, from)
+                assertEquals(1801, until)
+                return 1800
+            }
+        }
         MockBukkitTestRuntime.open().use {
-            for (fish in Species.entries) {
-                val mm = fish.maxCm * 10 - 1
-                val item = CatchItems.trophy(fish, mm)
-                CatchItems.stamp(item, fish)
+            val tuna = CatchItems.build(Species.TUNA, Fishery.SPAWN, sample)
+            assertEquals(926, tuna.mm)
+            val lore = requireNotNull(tuna.stack.itemMeta.lore())
+            assertEquals("Длина %.2f см".format(92.56f), PlainTextComponentSerializer.plainText().serialize(lore[1]))
+            assertEquals(1800, CatchItems.build(Species.TUNA, Fishery.SURVIVAL, sample).mm)
+        }
+    }
+
+    @Test
+    fun `every catch retains one model and its journal tags but only regular Spawn fish are sellable`() {
+        MockBukkitTestRuntime.open().use {
+            val plain = PlainTextComponentSerializer.plainText()
+            val display = setOf(CatchItems.speciesKey, CatchItems.mmKey, CatchItems.versionKey)
+            for (source in Fishery.entries) for (fish in Species.entries) {
+                val sale = source == Fishery.SPAWN && fish != Species.SKOREN
+                val item = CatchItems.build(fish, source, Random(130))
                 val copy = item.stack.clone()
                 assertEquals(1, copy.amount)
                 assertEquals(Material.COD, copy.type)
                 val meta = copy.itemMeta
+                assertEquals(fish.title, plain.serialize(requireNotNull(meta.itemName())))
                 assertEquals(listOf(fish.model.toFloat()), meta.customModelDataComponent.floats)
                 if (fish == Species.SKOREN) assertEquals(CatchItems.pigModel, meta.itemModel)
                 val tags = meta.persistentDataContainer
                 assertEquals(1, tags.get(CatchItems.versionKey, PersistentDataType.INTEGER))
                 assertEquals(fish.id, tags.get(CatchItems.speciesKey, PersistentDataType.STRING))
-                assertEquals(mm, tags.get(CatchItems.mmKey, PersistentDataType.INTEGER))
-                assertEquals(setOf(CatchItems.speciesKey, CatchItems.mmKey, CatchItems.versionKey), tags.keys)
-                assertThrows(IllegalArgumentException::class.java) { CatchItems.trophy(fish, fish.minCm * 10 - 1) }
+                assertTrue(item.mm in fish.minCm * 10..fish.maxCm * 10)
+                assertEquals(item.mm, tags.get(CatchItems.mmKey, PersistentDataType.INTEGER))
+                assertEquals(if (sale) display + CatchItems.spawnKey else display, tags.keys)
+                val lore = requireNotNull(meta.lore()).map(plain::serialize)
+                if (sale) {
+                    assertEquals(1.toByte(), tags.get(CatchItems.spawnKey, PersistentDataType.BYTE))
+                    assertEquals("Улов принимает Матео", lore.last())
+                } else assertEquals("Трофей для витрины рыболова", lore.last())
             }
         }
         assertEquals("35 см", formatLength(350))

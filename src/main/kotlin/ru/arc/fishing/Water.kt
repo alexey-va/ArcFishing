@@ -8,31 +8,28 @@ import java.io.File
 
 internal enum class Fishery { SPAWN, SURVIVAL }
 
-internal data class FishingSettings(val spawn: String, val worlds: Set<String>, val art: Boolean) {
+internal data class FishingSettings(val spawn: String?, val worlds: Set<String>, val art: Boolean) {
     init {
-        require(spawn !in worlds && (worlds + spawn).all {
+        require((spawn == null || spawn !in worlds) && (worlds + listOfNotNull(spawn)).all {
             it.matches(Regex("[a-zA-Z0-9_-]{1,64}")) && !it.startsWith("arcevents", ignoreCase = true)
         }) { "Choose exact, distinct, non-arena fishing worlds" }
     }
 
-    // Only the hub hosts the legacy item provider. Its auxiliary 'world' is not Survival.
-    fun fishery(world: String, hasProvider: Boolean, enabled: Boolean): Fishery? = when {
-        world == spawn && hasProvider && enabled -> Fishery.SPAWN
-        !hasProvider && world in worlds -> Fishery.SURVIVAL
+    fun fishery(world: String): Fishery? = when (world) {
+        spawn -> Fishery.SPAWN
+        in worlds -> Fishery.SURVIVAL
         else -> null
     }
 
-    fun fishery(player: Player): Fishery? {
-        val provider = player.server.pluginManager.getPlugin("CustomFishing")
-        return fishery(player.world.name, provider != null, provider?.isEnabled == true)
-    }
+    fun fishery(player: Player): Fishery? = fishery(player.world.name)
 
     companion object {
         fun read(file: File): FishingSettings {
             val root = YamlConfiguration().apply { load(file) }
             require(root.isString("spawn-world") && root.isList("survival-worlds") && root.isBoolean("illustrations"))
             val worlds = root.getList("survival-worlds")!!.map { require(it is String); it }
-            return FishingSettings(root.getString("spawn-world")!!, worlds.toSet(), root.getBoolean("illustrations"))
+            val spawn = root.getString("spawn-world")!!.ifEmpty { null }
+            return FishingSettings(spawn, worlds.toSet(), root.getBoolean("illustrations"))
         }
     }
 }
