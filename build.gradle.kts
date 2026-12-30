@@ -4,7 +4,7 @@ plugins {
 }
 
 group = "ru.ruscrafting"
-version = "0.1.4"
+version = "0.1.5"
 description = "Illustrated fishing atlas and angling games for RusCrafting"
 
 repositories {
@@ -37,6 +37,7 @@ dependencies {
     testImplementation("com.google.code.gson:gson:2.11.0")
     testImplementation("io.kotest:kotest-runner-junit5:6.0.7")
     testImplementation("io.kotest:kotest-assertions-core:6.0.7")
+    testImplementation("io.mockk:mockk:1.14.7")
     testImplementation("ru.ruscrafting.arc:arc-core-paper-testing:2.7.109")
     testImplementation("ru.ruscrafting.arc:arc-core-paper-api:2.7.109")
     testImplementation(platform("org.junit:junit-bom:6.0.3"))

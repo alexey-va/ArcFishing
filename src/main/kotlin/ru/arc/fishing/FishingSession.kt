@@ -21,6 +21,9 @@ import org.bukkit.event.player.*
 import org.bukkit.inventory.EquipmentSlot
 import org.bukkit.inventory.ItemStack
 import org.bukkit.plugin.Plugin
+import org.bukkit.plugin.java.JavaPlugin
+import java.lang.reflect.InvocationTargetException
+import java.lang.reflect.Modifier
 import java.util.UUID
 import java.util.logging.Level
 import kotlin.random.Random
@@ -48,6 +51,7 @@ internal class FishingSession(
     }
     private class Fight(
         val cast: Cast, val player: Player, val fish: Species, val rod: ItemStack, val game: ReelGame, val packed: Boolean,
+        val vanillaExperience: Int,
     ) {
         val hint = BossBar.bossBar(game.hint(packed), 1f, BossBar.Color.BLUE, BossBar.Overlay.PROGRESS)
         var lastClick = player.ticksLived
@@ -56,6 +60,7 @@ internal class FishingSession(
 
     private val casts = mutableMapOf<UUID, Cast>()
     private val fights = mutableMapOf<UUID, Fight>()
+    private var jobsWarning = false
     val waiting get() = casts.size
     val playing get() = fights.size
     var awarded = 0L
@@ -139,6 +144,7 @@ internal class FishingSession(
                     return
                 }
                 // Cancel native fish and XP even if the player just lost the permission or changed rods.
+                val vanillaExperience = event.expToDrop
                 event.isCancelled = true
                 event.expToDrop = 0
                 casts.remove(id)
@@ -154,7 +160,8 @@ internal class FishingSession(
                 val fish = Species.pick(water.spot, cast.bait, water.bite, Random.Default)
                 val practice = (anglers.load(id)?.values?.sumOf { it.count.toLong() } ?: 0L) < 3L
                 val game = ReelGame(fish.kind, Random.nextInt(), practice)
-                val fight = Fight(cast, p, fish, p.inventory.itemInMainHand.clone(), game, anglers.packed(p, settings.art))
+                val fight = Fight(cast, p, fish, p.inventory.itemInMainHand.clone(), game,
+                    anglers.packed(p, settings.art), vanillaExperience)
                 fights[id] = fight
                 p.showBossBar(fight.hint)
                 p.sendActionBar(fight.lastBar)
@@ -250,7 +257,9 @@ internal class FishingSession(
         }
         p.inventory.setItem(slot, catch.stack)
         awarded++
-        anglers.record(p, fish, catch.mm, checkNotNull(fight.cast.water).spot, fight.cast.hook.uniqueId)
+        val hookId = fight.cast.hook.uniqueId
+        notifyJobs(p, hookId, fight.vanillaExperience)
+        anglers.record(p, fish, catch.mm, checkNotNull(fight.cast.water).spot, hookId)
         fight.cast.criterion?.let { criterion ->
             val advancement = plugin.server.getAdvancement(fishyBusiness) ?: return@let
             val progress = p.getAdvancementProgress(advancement)
@@ -259,6 +268,32 @@ internal class FishingSession(
         p.sendActionBar(Component.text("${fish.title} · ${formatLength(catch.mm)}", TextColor.color(fish.color)))
         if (fish == Species.SKOREN) p.playSound(p.location, Sound.ENTITY_PIG_AMBIENT, .9f, 1.3f)
         else p.playSound(p.location, Sound.ENTITY_FISHING_BOBBER_RETRIEVE, .6f, 1.1f)
+    }
+
+    /** The item is already in the inventory. Never replay a possibly accepted call, even on a journal retry. */
+    private fun notifyJobs(player: Player, hookId: UUID, vanillaExperience: Int) {
+        try {
+            // Look up the current generation on each grant. Retain neither the plugin nor its class loader.
+            val jobs = plugin.server.pluginManager.getPlugin("ArcEcoJobs") as? JavaPlugin ?: return
+            if (!jobs.isEnabled) return
+            val report = jobs.javaClass.getMethod("recordFishingCatch", Player::class.java, UUID::class.java, Integer.TYPE)
+            check(report.returnType == Void.TYPE && !Modifier.isStatic(report.modifiers))
+            report.invoke(jobs, player, hookId, vanillaExperience)
+            jobsWarning = false
+        } catch (failure: Exception) {
+            val cause = (failure as? InvocationTargetException)?.targetException ?: failure
+            if (cause is VirtualMachineError || cause is ThreadDeath) throw cause
+            if (cause is InterruptedException) Thread.currentThread().interrupt()
+            warnJobs(cause)
+        } catch (failure: LinkageError) {
+            warnJobs(failure)
+        }
+    }
+
+    private fun warnJobs(failure: Throwable) {
+        if (jobsWarning) return
+        jobsWarning = true
+        plugin.logger.warning("ArcEcoJobs.recordFishingCatch failed (${failure.javaClass.simpleName}), no retry")
     }
 
     private fun itemFailure(p: Player, fish: Species, error: Throwable) {
