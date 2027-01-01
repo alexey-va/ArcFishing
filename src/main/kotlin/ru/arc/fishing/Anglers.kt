@@ -121,7 +121,7 @@ internal class Anglers(private val plugin: Plugin, private val tasks: LifecycleT
             }
             player.sendMessage(Component.text(reason, TextColor.color(0xffda7a))
                 .append(Component.text("  ${fish.title} ›", TextColor.color(fish.color)))
-                .clickEvent(net.kyori.adventure.text.event.ClickEvent.runCommand("/arcfishing page ${fish.ordinal / 4 + 1}")))
+                .clickEvent(net.kyori.adventure.text.event.ClickEvent.runCommand("/arcfishing page ${fish.ordinal / ATLAS_PAGE_SIZE + 1}")))
             player.playSound(player.location, org.bukkit.Sound.BLOCK_NOTE_BLOCK_BELL, .65f, 1.4f)
         }
     }

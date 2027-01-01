@@ -3,6 +3,7 @@ package ru.arc.fishing
 import net.kyori.adventure.key.Key
 import net.kyori.adventure.text.Component
 import net.kyori.adventure.text.JoinConfiguration
+import net.kyori.adventure.text.format.NamedTextColor.BLACK
 import net.kyori.adventure.text.format.NamedTextColor.WHITE
 import net.kyori.adventure.text.format.ShadowColor
 import net.kyori.adventure.text.format.TextColor
@@ -121,8 +122,7 @@ internal object AtlasArt {
         return PaperDialogBody(Component.join(JoinConfiguration.newlines(), rows), WIDTH + 12)
     }
 
-    // Seven lines (63 px) replace three missing grid rows (66 px). The opaque lake
-    // header starts just below the portrait and covers the card's original legend.
+    // The lake header starts just below the portrait and covers the card's original legend.
     private fun trophyScene(known: Boolean) = List(7) { index ->
         bodyLine(WIDTH) {
             when (index) {
@@ -165,6 +165,17 @@ internal object AtlasArt {
         if (icon != null) at(8, glyph(icon), 19)
         center(if (width == EXIT) 49 else (width - 4) / 2, label)
     }
+
+    // The same 143 px village crop and hover masks as the other illustrated journals.
+    val landscape = art.buttonLabel(HALF) {
+        val bottom = Component.text(Character.toString(0xF2003), BLACK).font(Key.key("arc:pylon"))
+        val matte = Component.text(Character.toString(0xF5015), BLACK).font(Key.key("arc:skills"))
+        at(-2, bottom, 87)
+        at(HALF - 88, bottom, 87)
+        at(-2, matte, 142)
+        at(0, matte, 142)
+        at(-1, DialogDecoration.Glyph(0xF9091, 142))
+    }.shadowColor(ShadowColor.none())
 
     fun turn(previous: Boolean, page: Int) = frame(HALF) {
         at(-1, glyph(if (previous) PREVIOUS else NEXT), HALF - 1)

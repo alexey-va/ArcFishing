@@ -13,6 +13,7 @@ import org.junit.jupiter.api.BeforeAll
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import ru.arc.paper.menu.DialogTextLayout
+import ru.arc.paper.menu.PaperDialogButton
 import ru.arc.paper.menu.PaperDialogRuntime
 import ru.arc.paper.menu.PaperDialogScreen
 import ru.arc.paper.testing.MockBukkitTestRuntime
@@ -42,52 +43,61 @@ class AtlasMenuTest {
     }
 
     @Test
-    fun `four real buttons per page and a single trophy on the last page`() {
+    fun `eight rows per page with only adjacent turns and a separate trophy`() {
+        assertEquals(3, atlasPageCount)
+        assertEquals(Species.entries, (0 until atlasPageCount).flatMap(::atlasPage))
         val first = menu.catalogue(fresh, -1)
         assertEquals(2, first.columns)
-        assertEquals(listOf("fish_0", "pin_0", "fish_1", "pin_1", "fish_2", "pin_2", "fish_3", "pin_3",
-            "gear", "learn", "previous", "next"), first.ids())
-        val middle = menu.catalogue(fresh, 2)
-        assertEquals(first.ids().takeLast(4), middle.ids().takeLast(4))
+        assertEquals((0..7).flatMap { listOf("fish_$it", "pin_$it") } +
+            listOf("gear", "learn", "fill_previous", "next"), first.ids())
+        val middle = menu.catalogue(fresh, 1)
+        assertEquals(listOf("gear", "learn", "previous", "next"), middle.ids().takeLast(4))
         assertEquals("fishing.atlas", middle.id)
         assertTrue(middle.buttons.none { it.closeDialogBeforeAction })
         val last = menu.catalogue(fresh, Int.MAX_VALUE)
-        assertEquals(listOf("fish_16", "pin_16", "gear", "learn", "previous", "next"), last.ids())
-        assertTrue(last.title.plain().contains("5 / 5"))
-        assertTrue(first.buttons.single { it.id.value == "previous" }.label.plain().contains("5"))
-        assertTrue(last.buttons.last().label.plain().contains("1"))
-        for (page in 0..4) for (view in listOf(fresh, fresh.copy(supported = false), fresh.copy(ready = false))) {
-            val buttons = menu.catalogue(view, page).buttons
+        assertEquals(listOf("fish_16", "pin_16", "gear", "learn", "previous", "fill_next"), last.ids())
+        assertTrue(last.title.plain().contains("3 / 3"))
+        for (page in 0..2) for (packed in listOf(true, false)) for (state in listOf(
+            fresh, fresh.copy(supported = false), fresh.copy(ready = false),
+        )) {
+            val buttons = menu.catalogue(state.copy(packed = packed), page).buttons
             assertTrue(buttons.all { it.width == 143 })
-            val (previous, next) = buttons.takeLast(2)
-            assertEquals("previous", previous.id.value)
-            assertEquals("next", next.id.value)
-            assertTrue(previous.label.plain().contains(AtlasArt.PREVIOUS.toChar()))
-            assertTrue(next.label.plain().contains(AtlasArt.NEXT.toChar()))
-            assertTrue(previous.label.plain().contains("Страница ${(page - 1).mod(5) + 1}"))
-            assertTrue(next.label.plain().contains("Страница ${(page + 1).mod(5) + 1}"))
+            for ((index, button) in buttons.takeLast(2).withIndex()) {
+                val previous = index == 0
+                val id = if (previous) "previous" else "next"
+                val target = page + if (previous) -1 else 1
+                if (target !in 0..2) {
+                    assertEquals("fill_$id", button.id.value)
+                    assertEquals(Component.empty(), button.tooltip)
+                    assertEquals(if (packed) AtlasArt.landscape else Component.empty(), button.label)
+                    assertTrue(button.onClick === PaperDialogButton.decoration(
+                        button.id, button.label, button.width).onClick)
+                } else {
+                    assertEquals(id, button.id.value)
+                    assertTrue(button.label.plain().contains("Страница ${target + 1}"))
+                    if (packed) assertTrue(button.label.plain().contains(
+                        (if (previous) AtlasArt.PREVIOUS else AtlasArt.NEXT).toChar()))
+                }
+            }
         }
     }
 
     @Test
-    fun `trophy page keeps the page arrows under the cursor and the unknown portrait hidden`() {
+    fun `full pages scroll at small scale and the trophy portrait stays hidden until caught`() {
         for (packed in listOf(true, false)) for (state in listOf(
             fresh, caught, fresh.copy(ready = false), caught.copy(target = Species.SKOREN), fresh.copy(supported = false),
         )) {
             val view = state.copy(packed = packed)
-            val sheets = (0..4).map { menu.catalogue(view, it) }
+            val sheets = (0..2).map { menu.catalogue(view, it) }
             val known = Species.SKOREN.id in view.journal
             for ((page, sheet) in sheets.withIndex()) {
                 val body = sheet.body.single().text.plain()
                 val rows = sheet.buttons.chunked(sheet.columns)
-                assertEquals(listOf("previous", "next"), rows.last().map { it.id.value })
-                // 26.3 DialogScreen, 33 px footer, preferred top 63 px. Each control is 20 px high.
+                // Native 20 px controls with a 2 px gap. At 320×240 the content viewport is 174 px.
                 val height = 8 + 9 * body.lines().size + 10 + 22 * rows.size - 2
-                fun arrowY(window: Int) = minOf(63, window - 33 - height) + height - 20
-                assertEquals(187, arrowY(240), "page ${page + 1}")
-                val fullHeight = if (packed || view.target != null) 166 else 157
-                assertTrue(height in fullHeight - 3..fullHeight, "page ${page + 1} has height $height")
-                if (page < 4) {
+                val fullHeight = if (packed || view.target != null) 254 else 245
+                assertEquals(if (page < 2) fullHeight else fullHeight - 91, height)
+                if (page < 2) {
                     assertFalse(body.contains('\uE196'))
                     continue
                 }
@@ -110,7 +120,7 @@ class AtlasMenuTest {
     fun `all species use their own white sprites with names places and records aligned inside the hit area`() {
         for (view in listOf(fresh, caught)) {
             val known = view.journal.isNotEmpty()
-            val rows = (0..4).flatMap { page -> menu.catalogue(view, page).buttons.filter { it.id.value.startsWith("fish_") } }
+            val rows = (0..2).flatMap { page -> menu.catalogue(view, page).buttons.filter { it.id.value.startsWith("fish_") } }
             assertEquals(Species.entries.size, rows.size)
             for ((fish, row) in Species.entries.zip(rows)) {
                 assertEquals(143, row.width)
@@ -128,7 +138,7 @@ class AtlasMenuTest {
                 assertEquals(129, positions["›"])
                 val nameWidth = requireNotNull(DialogTextLayout.naturalWidth(Component.text(view.name(fish))))
                 assertTrue(37 + nameWidth < 129)
-                val facts = menu.catalogue(view, fish.ordinal / 4).buttons.single { it.id.value == "pin_${fish.ordinal}" }
+                val facts = menu.catalogue(view, fish.ordinal / ATLAS_PAGE_SIZE).buttons.single { it.id.value == "pin_${fish.ordinal}" }
                 val (right, rightEnd) = facts.label.positioned()
                 assertEquals(facts.width - 4, rightEnd)
                 val best = if (known) formatLength(fish.maxCm * 10 - 1) else "—"
@@ -148,7 +158,7 @@ class AtlasMenuTest {
     @Test
     fun `plain client still sees the clue and exact record without font glyphs`() {
         val view = fresh.copy(packed = false, target = Species.SKOREN)
-        val last = menu.catalogue(view, 4)
+        val last = menu.catalogue(view, 2)
         assertEquals("Вид 17 ›", last.buttons.first().label.plain())
         assertEquals("Камыши · — · Снять", last.buttons[1].label.plain())
         assertFalse(last.body.single().text.plain().contains("Скорен"))
@@ -251,7 +261,7 @@ class AtlasMenuTest {
         // Without the bitmap gap it sees 144 + 145 > 288 and adds a third line.
         for (view in listOf(fresh, caught, fresh.copy(ready = false), caught.copy(supported = false))) {
             val first = menu.catalogue(view, 0).body.single().text.plain().lines()
-            val last = menu.catalogue(view, 4).body.single().text.plain().lines()
+            val last = menu.catalogue(view, 2).body.single().text.plain().lines()
             assertEquals(2, first.size)
             assertEquals(9, last.size)
             val lines = first + last
@@ -279,7 +289,7 @@ class AtlasMenuTest {
     }
 
     @Test
-    fun `native atlas sheets fit 320 by 240 and plain sheets never require a resource pack`() {
+    fun `only long lists scroll at 320 by 240 and plain sheets never require a resource pack`() {
         val states = listOf(
             caught.copy(target = Species.GOLD, canToggle = true), fresh,
             fresh.copy(supported = false), fresh.copy(ready = false),
@@ -287,14 +297,15 @@ class AtlasMenuTest {
         )
         for (packed in listOf(true, false)) for (state in states) {
             val view = state.copy(packed = packed)
-            val screens = (0..4).map { menu.catalogue(view, it) } + Species.entries.flatMap {
+            val screens = (0..2).map { menu.catalogue(view, it) } + Species.entries.flatMap {
                 listOf(menu.detail(view, it), menu.tips(view, it))
             } + listOf(menu.gear(view), menu.guide(view), menu.places(view), menu.games(view))
             for (screen in screens) {
                 val rows = screen.buttons.chunked(screen.columns)
                 val lines = screen.body.single().text.plain().split('\n')
                 val height = 8 + 9 * lines.size + if (rows.isEmpty()) 0 else 10 + 22 * rows.size - 2
-                assertTrue(height <= 174, "${screen.id} requires $height vertical pixels between the native header and footer")
+                val budget = if (screen.id == "fishing.atlas" && rows.size == 10) 254 else 174
+                assertTrue(height <= budget, "${screen.id} requires $height vertical pixels between the native header and footer")
                 // Minecraft's GridLayout uses the maximum width of each column across full rows.
                 if (rows.isNotEmpty()) {
                     val full = rows.filter { it.size == screen.columns }
@@ -304,7 +315,7 @@ class AtlasMenuTest {
                 }
                 val labels = listOf(screen.title, screen.body.single().text) + screen.buttons.map { it.label }
                 if (packed) {
-                    assertTrue(labels.all { it.plain().any { ch -> ch.code in 0xE100..0xE1E1 } }, screen.id)
+                    assertTrue(labels.all { it == AtlasArt.landscape || it.plain().any { ch -> ch.code in 0xE100..0xE1E1 } }, screen.id)
                     val heading = screen.title.children().single { it.font()?.asString() == "arc:h3" }
                     val width = requireNotNull(DialogTextLayout.naturalWidth(heading))
                     val (positions, advance) = screen.title.positioned()

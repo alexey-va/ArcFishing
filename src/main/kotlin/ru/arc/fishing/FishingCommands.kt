@@ -73,7 +73,7 @@ internal class FishingCommands(
             sender.sendMessage(Messages["no"])
             return true
         }
-        val page = args.getOrNull(1)?.toIntOrNull()?.coerceIn(1, (Species.entries.size + 3) / 4) ?: 1
+        val page = args.getOrNull(1)?.toIntOrNull()?.coerceIn(1, atlasPageCount) ?: 1
         when (verb) {
             "on", "off" -> mode(sender, verb == "on")
             "bait" -> {
@@ -108,12 +108,12 @@ internal class FishingCommands(
     private fun text(p: Player, page: Int) {
         val view = snapshot(p)
         if (!view.ready) p.sendMessage(Messages["data"])
-        p.sendMessage(Component.text("Атлас рыбака · $page / ${(Species.entries.size + 3) / 4}", NamedTextColor.AQUA))
-        Species.entries.drop((page - 1) * 4).take(4).forEach {
+        p.sendMessage(Component.text("Атлас рыбака · $page / $atlasPageCount", NamedTextColor.AQUA))
+        atlasPage(page - 1).forEach {
             val best = view.journal[it.id]?.bestMm?.let(::formatLength) ?: "—"
             p.sendMessage("${view.name(it)} · ${it.spot.title} · ${it.bait.title} · $best")
         }
-        if (page * 4 < Species.entries.size) p.sendMessage("/fish text ${page + 1} — дальше")
+        if (page < atlasPageCount) p.sendMessage("/fish text ${page + 1} — дальше")
         if (view.canToggle) p.sendMessage(if (view.enabled) "/fish off — обычная ловля" else "/fish on — ловля по атласу")
         p.sendMessage("/fish bait — наживки · При поклёвке нажмите ПКМ. В игре используйте ЛКМ или ПКМ.")
     }

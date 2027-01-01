@@ -13,6 +13,10 @@ import ru.arc.paper.menu.PaperDialogButton
 import ru.arc.paper.menu.PaperDialogRuntime
 import ru.arc.paper.menu.PaperDialogScreen
 
+internal const val ATLAS_PAGE_SIZE = 8
+internal val atlasPageCount = Species.entries.lastIndex / ATLAS_PAGE_SIZE + 1
+internal fun atlasPage(index: Int) = Species.entries.drop(index * ATLAS_PAGE_SIZE).take(ATLAS_PAGE_SIZE)
+
 internal data class AtlasView(
     val journal: Journal,
     val target: Species?,
@@ -57,11 +61,11 @@ internal class AtlasMenu(
     }
 
     internal fun catalogue(view: AtlasView, requestedPage: Int): PaperDialogScreen {
-        val last = Species.entries.lastIndex / PAGE_SIZE
+        val last = atlasPageCount - 1
         val page = requestedPage.coerceIn(0, last)
         val opened = Species.entries.count { it.id in view.journal }
         val title = "Атлас рыбака  ${page + 1} / ${last + 1}"
-        val species = Species.entries.drop(page * PAGE_SIZE).take(PAGE_SIZE)
+        val species = atlasPage(page)
         val trophy = species.singleOrNull() == Species.SKOREN
         val intro = if (view.packed) AtlasArt.header(view, opened, trophy) else body(buildList {
             val count = if (view.ready) text("Открыто ").append(text("$opened из ${Species.entries.size}", GOLD))
@@ -85,14 +89,12 @@ internal class AtlasMenu(
             }
         })
         fun turn(previous: Boolean): PaperDialogButton {
-            val to = (page + if (previous) -1 else 1).mod(last + 1)
+            val to = page + if (previous) -1 else 1
             val action = if (previous) "previous" else "next"
-            val hint = text(when {
-                previous && page == 0 -> "На последнюю страницу"
-                !previous && page == last -> "На первую страницу"
-                previous -> "Предыдущая страница"
-                else -> "Следующая страница"
-            })
+            if (to !in 0..last) return PaperDialogButton.decoration(
+                PaperDialogActionId.of("fill_$action"), if (view.packed) AtlasArt.landscape else Component.empty(), HALF,
+            )
+            val hint = text(if (previous) "Предыдущая страница" else "Следующая страница")
             val label = if (view.packed) AtlasArt.turn(previous, to + 1)
                 else text(if (previous) "‹ Страница ${to + 1}" else "Страница ${to + 1} ›", BLUE)
             return button(action, label, hint, HALF) { player -> show(player) { catalogue(it, to) } }
@@ -138,8 +140,10 @@ internal class AtlasMenu(
                 })
             }
             add(shortButton(view, "learn", "Как ловить", AtlasArt.SHORT_BLUE, AtlasArt.BOOK_ICON) { show(it, ::guide) })
-            add(turn(true))
-            add(turn(false))
+            if (last > 0) {
+                add(turn(true))
+                add(turn(false))
+            }
         }
         return PaperDialogScreen(
             title = if (view.packed) AtlasArt.title(title) else text(title, CYAN),
@@ -396,7 +400,6 @@ internal class AtlasMenu(
     }
 
     private companion object {
-        const val PAGE_SIZE = 4
         const val WIDTH = AtlasArt.ROW
         const val HALF = AtlasArt.HALF
         val BLUE = TextColor.color(0x92BED8)
